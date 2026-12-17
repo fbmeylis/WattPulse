@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WattPulse</string>
+    <string name="widget_label_wide">WattPulse (3×1)</string>
+    <string name="widget_label_1x1">WattPulse (1×1)</string>
+    <string name="widget_description">Dynamic Material You charging speed meter in Watts.</string>
+    <string name="widget_1x1_description">Compact 1×1 dynamic charging speed tile in Watts.</string>
+    <string name="monitor_channel_name">Live Charging Speed Monitor</string>
+    <string name="monitor_notification_title">Measuring charging speed</string>
+</resources>

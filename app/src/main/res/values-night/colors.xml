@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fallback Material 3 Dark Palette (Android 8–11) -->
+    <color name="widget_surface">#FF121614</color>
+    <color name="widget_surface_subtle">#FF1C221E</color>
+    <color name="widget_border_stroke">#FF2C352F</color>
+    <color name="widget_accent_container">#FF164A2A</color>
+    <color name="widget_on_accent_container">#FFB6F2C7</color>
+    <color name="widget_accent_primary">#FF69DC93</color>
+    <color name="widget_accent_high">#FF68D8D6</color>
+    <color name="widget_text_primary">#FFE2E8E3</color>
+    <color name="widget_text_secondary">#FF98A69C</color>
+    <color name="widget_segment_inactive">#FF242C27</color>
+</resources>
