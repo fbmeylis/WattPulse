@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path android:fillColor="@color/widget_surface" android:strokeColor="@color/widget_border_stroke" android:strokeWidth="1.4" android:pathData="M 1.50,50.00 a 48.50,48.50 0 1,0 97.00,0 a 48.50,48.50 0 1,0 -97.00,0 Z" />
+    <path android:fillColor="@color/widget_surface_subtle" android:pathData="M 17.20,50.00 a 32.80,32.80 0 1,0 65.60,0 a 32.80,32.80 0 1,0 -65.60,0 Z" />
+    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="6.0" android:strokeLineCap="round" android:pathData="M 19.483,77.381 A 41.000,41.000 0 0,1 13.025,67.716" />
+    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="6.0" android:strokeLineCap="round" android:pathData="M 11.328,63.619 A 41.000,41.000 0 0,1 9.060,52.217" />
+    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="6.0" android:strokeLineCap="round" android:pathData="M 9.060,47.783 A 41.000,41.000 0 0,1 11.328,36.381" />
+    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="6.0" android:strokeLineCap="round" android:pathData="M 13.025,32.284 A 41.000,41.000 0 0,1 19.483,22.619" />
+    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="6.0" android:strokeLineCap="round" android:pathData="M 22.619,19.483 A 41.000,41.000 0 0,1 32.284,13.025" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 36.381,11.328 A 41.000,41.000 0 0,1 47.783,9.060" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 52.217,9.060 A 41.000,41.000 0 0,1 63.619,11.328" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 67.716,13.025 A 41.000,41.000 0 0,1 77.381,19.483" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 80.517,22.619 A 41.000,41.000 0 0,1 86.975,32.284" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 88.672,36.381 A 41.000,41.000 0 0,1 90.940,47.783" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 90.940,52.217 A 41.000,41.000 0 0,1 88.672,63.619" />
+    <path android:strokeColor="@color/widget_segment_inactive" android:strokeWidth="5.4" android:strokeLineCap="round" android:pathData="M 86.975,67.716 A 41.000,41.000 0 0,1 80.517,77.381" />
+</vector>

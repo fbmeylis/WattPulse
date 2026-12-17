@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="true"
@@ -27,7 +31,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Dedicated 1x1 Grid Tile Widget -->
+        <!-- Dedicated 1x1 Circular Speedometer Dial Widget -->
         <receiver
             android:name=".widget.ChargingWidget1x1Provider"
             android:exported="true"
@@ -35,6 +39,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.wattpulse.widget.ACTION_REFRESH_WIDGET" />
+                <action android:name="com.wattpulse.widget.ACTION_TOGGLE_EXTREME" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -49,6 +54,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.wattpulse.widget.ACTION_REFRESH_WIDGET" />
+                <action android:name="com.wattpulse.widget.ACTION_TOGGLE_EXTREME" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

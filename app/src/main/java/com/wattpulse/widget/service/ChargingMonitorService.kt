@@ -19,6 +19,7 @@ import com.wattpulse.widget.MainActivity
 import com.wattpulse.widget.R
 import com.wattpulse.widget.data.ChargingSnapshot
 import com.wattpulse.widget.data.ChargingSpeedReader
+import com.wattpulse.widget.data.ExtremeChargingController
 import com.wattpulse.widget.data.WidgetPreferences
 import com.wattpulse.widget.widget.ChargingWidgetProvider
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +41,7 @@ class ChargingMonitorService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_POWER_DISCONNECTED -> {
+                    ExtremeChargingController.onPowerDisconnected(context)
                     WidgetPreferences(context).resetSessionPeak()
                     ChargingWidgetProvider.updateAllWidgets(context)
                     stopSelf()
@@ -77,9 +79,10 @@ class ChargingMonitorService : Service() {
         val snapshot = ChargingSpeedReader.read(this)
         ChargingWidgetProvider.updateAllWidgets(this, snapshot)
 
+        val prefs = WidgetPreferences(this)
         if (!snapshot.isPlugged ||
             !ChargingWidgetProvider.hasActiveWidgets(this) ||
-            !WidgetPreferences(this).liveMonitorEnabled
+            (!prefs.liveMonitorEnabled && !prefs.extremeChargeEnabled)
         ) {
             stopSelf()
             return START_NOT_STICKY
@@ -113,7 +116,12 @@ class ChargingMonitorService : Service() {
                     stopSelf()
                     break
                 }
-                delay(SAMPLE_INTERVAL_MS)
+                val intervalMs = if (snapshot.extremeChargeEnabled) {
+                    TURBO_SAMPLE_INTERVAL_MS
+                } else {
+                    SAMPLE_INTERVAL_MS
+                }
+                delay(intervalMs)
             }
         }
     }
@@ -192,7 +200,8 @@ class ChargingMonitorService : Service() {
         )
 
         val title = if (snapshot.isPlugged) {
-            "${snapshot.formattedWattsWithUnit} · ${snapshot.speedTier.label}"
+            val suffix = if (snapshot.extremeChargeEnabled) " · ⚡ Extreme" else ""
+            "${snapshot.formattedWattsWithUnit} · ${snapshot.speedTier.label}$suffix"
         } else {
             getString(R.string.monitor_notification_title)
         }
@@ -219,6 +228,7 @@ class ChargingMonitorService : Service() {
         private const val CHANNEL_ID = "wattpulse_live_monitor"
         private const val NOTIFICATION_ID = 1042
         private const val SAMPLE_INTERVAL_MS = 2000L
+        private const val TURBO_SAMPLE_INTERVAL_MS = 1000L
 
         fun startIfAllowed(context: Context) {
             runCatching {

@@ -36,8 +36,10 @@ data class ChargingSnapshot(
     val speedTier: SpeedTier,
     val plugType: PlugType,
     val filledSegments: Int,
+    val filledDialSegments: Int,
     val filledMiniSegments: Int,
-    val maxScaleWatts: Float
+    val maxScaleWatts: Float,
+    val extremeChargeEnabled: Boolean
 ) {
     val formattedWattsNumber: String
         get() = when {
@@ -116,8 +118,10 @@ object ChargingSpeedReader {
                 speedTier = SpeedTier.UNPLUGGED,
                 plugType = PlugType.NONE,
                 filledSegments = 0,
+                filledDialSegments = 0,
                 filledMiniSegments = 0,
-                maxScaleWatts = prefs.maxWattScale
+                maxScaleWatts = prefs.maxWattScale,
+                extremeChargeEnabled = prefs.extremeChargeEnabled
             )
         }
 
@@ -170,6 +174,11 @@ object ChargingSpeedReader {
         } else {
             ((watts / maxScale) * 10.0).roundToInt().coerceIn(1, 10)
         }
+        val dialSegments = if (watts <= 0.1) {
+            0
+        } else {
+            ((watts / maxScale) * 12.0).roundToInt().coerceIn(1, 12)
+        }
         val miniSegments = if (watts <= 0.1) {
             0
         } else {
@@ -187,8 +196,10 @@ object ChargingSpeedReader {
             speedTier = tier,
             plugType = plugType,
             filledSegments = segments,
+            filledDialSegments = dialSegments,
             filledMiniSegments = miniSegments,
-            maxScaleWatts = maxScale
+            maxScaleWatts = maxScale,
+            extremeChargeEnabled = prefs.extremeChargeEnabled
         )
     }
 

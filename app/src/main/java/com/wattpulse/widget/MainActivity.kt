@@ -42,6 +42,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -69,6 +70,7 @@ import androidx.core.content.ContextCompat
 import com.wattpulse.widget.data.ChargingSnapshot
 import com.wattpulse.widget.data.ChargingSpeedReader
 import com.wattpulse.widget.data.CurrentUnitMode
+import com.wattpulse.widget.data.ExtremeChargingController
 import com.wattpulse.widget.data.WidgetPreferences
 import com.wattpulse.widget.service.ChargingMonitorService
 import com.wattpulse.widget.widget.ChargingWidget1x1Provider
@@ -81,7 +83,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Complete AppWidget configure handshake if opened via launcher widget settings
         val configureWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
@@ -128,18 +129,19 @@ private fun WattPulseScreen() {
     var snapshot by remember { mutableStateOf(ChargingSpeedReader.read(context)) }
     var maxScale by remember { mutableFloatStateOf(prefs.maxWattScale) }
     var liveMonitor by remember { mutableStateOf(prefs.liveMonitorEnabled) }
+    var extremeMode by remember { mutableStateOf(prefs.extremeChargeEnabled) }
+    var extremeScreenSaver by remember { mutableStateOf(prefs.extremeReduceScreenDrain) }
     var dualCell by remember { mutableStateOf(prefs.dualCellBattery) }
     var unitMode by remember { mutableStateOf(prefs.currentUnitMode) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ ->
-        if (snapshot.isPlugged && prefs.liveMonitorEnabled) {
+        if (snapshot.isPlugged && (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled)) {
             ChargingMonitorService.startIfAllowed(context)
         }
     }
 
-    // Request notification permission once on Android 13+ if live monitor is enabled so FGS runs cleanly
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liveMonitor) {
             val granted = ContextCompat.checkSelfPermission(
@@ -152,13 +154,17 @@ private fun WattPulseScreen() {
         }
     }
 
-    // Live 1-second refresh while companion screen is open
+    // Live 1-second refresh & sync with home screen widget taps
     LaunchedEffect(maxScale, dualCell, unitMode, liveMonitor) {
         while (true) {
             val latest = ChargingSpeedReader.read(context)
             snapshot = latest
+            extremeMode = latest.extremeChargeEnabled
             ChargingWidgetProvider.updateAllWidgets(context, latest)
-            if (latest.isPlugged && liveMonitor && ChargingWidgetProvider.hasActiveWidgets(context)) {
+            if (latest.isPlugged &&
+                (liveMonitor || latest.extremeChargeEnabled) &&
+                ChargingWidgetProvider.hasActiveWidgets(context)
+            ) {
                 ChargingMonitorService.startIfAllowed(context)
             }
             delay(1000L)
@@ -185,12 +191,14 @@ private fun WattPulseScreen() {
                 Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_bolt_active),
+                        painter = painterResource(
+                            id = if (extremeMode) R.drawable.ic_bolt_extreme else R.drawable.ic_bolt_active
+                        ),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
@@ -203,17 +211,26 @@ private fun WattPulseScreen() {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Dynamic Charging Speed Widget",
+                        text = "Dynamic Charging Speed & Circular 1×1 Dial",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Live Dynamic Widget Mirror Card
-            LiveWidgetPreviewCard(snapshot = snapshot)
+            // Live Dynamic Widget Mirror Card with Extreme Button
+            LiveWidgetPreviewCard(
+                snapshot = snapshot,
+                onToggleExtreme = {
+                    val next = ExtremeChargingController.toggle(context, snapshot.isPlugged)
+                    extremeMode = next
+                    val updated = ChargingSpeedReader.read(context)
+                    snapshot = updated
+                    ChargingWidgetProvider.updateAllWidgets(context, updated)
+                }
+            )
 
-            // One-tap Pin Widget CTAs (1x1 Grid Tile + 3x1 Wide Bar)
+            // One-tap Pin Widget CTAs (1x1 Circle Dial + 3x1 Wide Bar)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -223,7 +240,7 @@ private fun WattPulseScreen() {
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CircleShape
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_bolt_active),
@@ -232,7 +249,7 @@ private fun WattPulseScreen() {
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Pin 1×1 Tile",
+                        text = "Pin 1×1 Circle",
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -242,7 +259,7 @@ private fun WattPulseScreen() {
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = CircleShape
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_bolt_active),
@@ -254,6 +271,69 @@ private fun WattPulseScreen() {
                         text = "Pin 3×1 Bar",
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            // Extreme Charging Card
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (extremeMode) {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    SettingToggleRow(
+                        title = "⚡ Extreme Charge Mode",
+                        subtitle = "Activates 1-second turbo telemetry, lights up the circular turbo ring on your 1×1 widget, and reduces parasitic drain while plugged in. Also toggleable directly on every widget.",
+                        checked = extremeMode,
+                        onCheckedChange = { enabled ->
+                            ExtremeChargingController.setEnabled(context, enabled, snapshot.isPlugged)
+                            extremeMode = enabled
+                            val updated = ChargingSpeedReader.read(context)
+                            snapshot = updated
+                            ChargingWidgetProvider.updateAllWidgets(context, updated)
+                            if (enabled && updated.isPlugged && ChargingWidgetProvider.hasActiveWidgets(context)) {
+                                ChargingMonitorService.startIfAllowed(context)
+                            }
+                        }
+                    )
+
+                    SettingToggleRow(
+                        title = "Auto-dim screen heat while Extreme Charging",
+                        subtitle = "Temporarily dims brightness & sets a 15s timeout while plugged in so 2.5–4.5 W of display heat goes into faster battery charging instead of thermal throttling. Restores automatically on unplug.",
+                        checked = extremeScreenSaver,
+                        onCheckedChange = { enabled ->
+                            if (enabled && !ExtremeChargingController.canWriteSystemSettings(context)) {
+                                context.startActivity(ExtremeChargingController.requestWriteSettingsIntent(context))
+                            }
+                            extremeScreenSaver = enabled
+                            prefs.extremeReduceScreenDrain = enabled
+                            if (enabled && extremeMode && snapshot.isPlugged) {
+                                ExtremeChargingController.applyDisplayDrainReduction(context, prefs)
+                            } else if (!enabled) {
+                                ExtremeChargingController.restoreDisplaySettingsIfNeeded(context, prefs)
+                            }
+                        }
+                    )
+
+                    OutlinedButton(
+                        onClick = { ExtremeChargingController.openOemHardwareBoostSettings(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = ExtremeChargingController.getOemBoostButtonLabel(),
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
@@ -270,12 +350,12 @@ private fun WattPulseScreen() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Speed Bar Ceiling",
+                        text = "Speed Dial Ceiling",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Match the 10-segment widget gauge to your phone's max charger wattage.",
+                        text = "Match the circular 12-segment dial and 10-segment bar to your phone's max charger wattage.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -314,14 +394,14 @@ private fun WattPulseScreen() {
                 ) {
                     SettingToggleRow(
                         title = "Live updates while charging",
-                        subtitle = "Refreshes widget every 2s only when plugged in and screen is awake. Zero battery use when unplugged.",
+                        subtitle = "Refreshes widgets automatically while plugged in and screen is awake. Zero battery use when unplugged.",
                         checked = liveMonitor,
                         onCheckedChange = { enabled ->
                             liveMonitor = enabled
                             prefs.liveMonitorEnabled = enabled
                             if (enabled && snapshot.isPlugged && ChargingWidgetProvider.hasActiveWidgets(context)) {
                                 ChargingMonitorService.startIfAllowed(context)
-                            } else if (!enabled) {
+                            } else if (!enabled && !extremeMode) {
                                 ChargingMonitorService.stop(context)
                             }
                         }
@@ -383,15 +463,22 @@ private fun WattPulseScreen() {
 }
 
 @Composable
-private fun LiveWidgetPreviewCard(snapshot: ChargingSnapshot) {
+private fun LiveWidgetPreviewCard(
+    snapshot: ChargingSnapshot,
+    onToggleExtreme: () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
             .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                width = if (snapshot.extremeChargeEnabled) 1.5.dp else 1.dp,
+                color = if (snapshot.extremeChargeEnabled) {
+                    MaterialTheme.colorScheme.tertiary
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                },
                 shape = RoundedCornerShape(28.dp)
             )
     ) {
@@ -413,7 +500,7 @@ private fun LiveWidgetPreviewCard(snapshot: ChargingSnapshot) {
                             .size(38.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(
-                                if (snapshot.isPlugged) {
+                                if (snapshot.isPlugged || snapshot.extremeChargeEnabled) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHighest
@@ -422,9 +509,15 @@ private fun LiveWidgetPreviewCard(snapshot: ChargingSnapshot) {
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_bolt_active),
+                            painter = painterResource(
+                                id = if (snapshot.extremeChargeEnabled) {
+                                    R.drawable.ic_bolt_extreme
+                                } else {
+                                    R.drawable.ic_bolt_active
+                                }
+                            ),
                             contentDescription = null,
-                            tint = if (snapshot.isPlugged) {
+                            tint = if (snapshot.isPlugged || snapshot.extremeChargeEnabled) {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -439,28 +532,58 @@ private fun LiveWidgetPreviewCard(snapshot: ChargingSnapshot) {
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            if (snapshot.isPlugged) {
-                                MaterialTheme.colorScheme.primaryContainer
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (snapshot.extremeChargeEnabled) {
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                }
+                            )
+                            .clickable { onToggleExtreme() }
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (snapshot.extremeChargeEnabled) "⚡ Extreme" else "⚡ Boost",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (snapshot.extremeChargeEnabled) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = snapshot.speedTier.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (snapshot.isPlugged) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (snapshot.isPlugged) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = snapshot.speedTier.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (snapshot.isPlugged) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                 }
             }
 
@@ -500,7 +623,7 @@ private fun LiveWidgetPreviewCard(snapshot: ChargingSnapshot) {
                     val segColor = when {
                         !snapshot.isPlugged || i > snapshot.filledSegments ->
                             MaterialTheme.colorScheme.surfaceContainerHighest
-                        i >= 8 ->
+                        i >= 8 || snapshot.extremeChargeEnabled ->
                             MaterialTheme.colorScheme.tertiary
                         else ->
                             MaterialTheme.colorScheme.primary
