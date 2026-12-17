@@ -1,9 +1,12 @@
-name: Build WattPulse APK
+name: Build & Release WattPulse APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,14 +29,29 @@ jobs:
       - name: Build Debug & Release APKs
         run: gradle assembleDebug assembleRelease
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: WattPulse-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Prepare Signed APK Files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk WattPulse.apk
+          cp app/build/outputs/apk/debug/app-debug.apk WattPulse-debug.apk
 
-      - name: Upload Release APK
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: WattPulse-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: WattPulse-apk
+          path: |
+            WattPulse.apk
+            WattPulse-debug.apk
+
+      - name: Publish Direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 WattPulse.apk WattPulse-debug.apk --clobber
+          else
+            gh release create v1.0.0 WattPulse.apk WattPulse-debug.apk \
+              --target "${{ github.sha }}" \
+              --title "WattPulse v1.0.0" \
+              --notes "Direct Android APK download for **WattPulse** — Material You dynamic-theme phone charging speed widget (\`1×1\`, \`2×1\`, \`3×1\`, and \`2×2\`). Tap **WattPulse.apk** below on your Android phone to download and install." \
+              --latest
+          fi

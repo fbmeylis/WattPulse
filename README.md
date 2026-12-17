@@ -2,6 +2,13 @@
 
 A lightweight Android app and home screen widget focused **exclusively on phone charging speed** (`W`, `mA`, `V`, and session peak `W`) with native Android 12–15 **Material You dynamic wallpaper theming** and a dedicated **`1×1` grid tile**.
 
+## Download APK (Direct Install)
+
+Tap below on your Android phone to download the ready-to-install `.apk` directly from GitHub Releases (no zip extraction needed):
+
+- **[Download WattPulse.apk (Latest Release)](https://github.com/fbmeylis/WattPulse/releases/latest/download/WattPulse.apk)**
+- [View All Releases (`v1.0.0`)](https://github.com/fbmeylis/WattPulse/releases/latest)
+
 ## Highlights
 
 - **Charging Speed Only**: Zero bloat — displays live charging power in Watts (`W`), current (`mA`), voltage (`V`), speed tier (`Slow`, `Charging`, `Fast Charge`, `Super Fast`, `Hyper Charge`), and session peak wattage.
@@ -14,12 +21,8 @@ A lightweight Android app and home screen widget focused **exclusively on phone 
 - **0% Unplugged Battery Drain**: The live 2-second monitor runs **only while plugged in and the screen is on**, pauses immediately when the screen turns off, and shuts down completely the instant you unplug your phone.
 - **OEM Calibration**: Supports configurable gauge ceilings (`15 W`–`120 W`), **Dual-Cell (`2×`)** series battery packs (OnePlus / Oppo / Xiaomi fast charging), and `µA` / `mA` kernel current modes.
 
-## Build & Install
+## Build From Source (Android Studio)
 
-### Option A — GitHub Actions APK Download (No Local SDK Needed)
-Open the **Actions** tab on GitHub — [.github/workflows/build-apk.yml](.github/workflows/build-apk.yml) automatically builds and uploads `WattPulse-debug-apk` (`app-debug.apk`) and `WattPulse-release-apk` on every push, ready to download and install on your Android phone.
-
-### Option B — Android Studio
 1. Open this repository in **Android Studio Ladybug (or newer)**.
 2. Let Gradle sync automatically (uses Gradle `8.10.2` and JDK `17`).
 3. Connect your Android phone with USB Debugging enabled and click **Run (`▶`)**.
