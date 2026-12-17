@@ -81,7 +81,7 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
                 if (snapshot.isPlugged) {
                     val prefs = WidgetPreferences(context)
-                    if (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled) {
+                    if (prefs.liveMonitorEnabled) {
                         ChargingMonitorService.startIfAllowed(context)
                     } else {
                         val pendingResult = goAsync()
@@ -103,13 +103,19 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
             ACTION_TOGGLE_EXTREME -> {
                 val before = ChargingSpeedReader.read(context)
-                val nowExtreme = ExtremeChargingController.toggle(context, before.isPlugged)
+                ExtremeChargingController.toggle(context, before.isPlugged)
                 val updated = ChargingSpeedReader.read(context)
                 updateAllWidgets(context, updated)
 
-                if (updated.isPlugged && (nowExtreme || WidgetPreferences(context).liveMonitorEnabled)) {
+                if (updated.isPlugged && WidgetPreferences(context).liveMonitorEnabled) {
                     ChargingMonitorService.startIfAllowed(context)
                 }
+            }
+
+            ACTION_DISABLE_LIVE_STATUS -> {
+                WidgetPreferences(context).liveMonitorEnabled = false
+                ChargingMonitorService.stop(context)
+                updateAllWidgets(context)
             }
         }
     }
@@ -117,6 +123,7 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH_WIDGET = "com.wattpulse.widget.ACTION_REFRESH_WIDGET"
         const val ACTION_TOGGLE_EXTREME = "com.wattpulse.widget.ACTION_TOGGLE_EXTREME"
+        const val ACTION_DISABLE_LIVE_STATUS = "com.wattpulse.widget.ACTION_DISABLE_LIVE_STATUS"
 
         private val SEGMENT_IDS = intArrayOf(
             R.id.seg_1,
@@ -171,11 +178,9 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
         private fun syncMonitorState(context: Context, snapshot: ChargingSnapshot) {
             val prefs = WidgetPreferences(context)
-            if (snapshot.isPlugged && hasActiveWidgets(context) &&
-                (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled)
-            ) {
+            if (snapshot.isPlugged && prefs.liveMonitorEnabled) {
                 ChargingMonitorService.startIfAllowed(context)
-            } else if (!snapshot.isPlugged) {
+            } else if (!snapshot.isPlugged || !prefs.liveMonitorEnabled) {
                 ChargingMonitorService.stop(context)
             }
         }

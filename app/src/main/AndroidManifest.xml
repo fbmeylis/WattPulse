@@ -40,6 +40,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.wattpulse.widget.ACTION_REFRESH_WIDGET" />
                 <action android:name="com.wattpulse.widget.ACTION_TOGGLE_EXTREME" />
+                <action android:name="com.wattpulse.widget.ACTION_DISABLE_LIVE_STATUS" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -55,6 +56,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.wattpulse.widget.ACTION_REFRESH_WIDGET" />
                 <action android:name="com.wattpulse.widget.ACTION_TOGGLE_EXTREME" />
+                <action android:name="com.wattpulse.widget.ACTION_DISABLE_LIVE_STATUS" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

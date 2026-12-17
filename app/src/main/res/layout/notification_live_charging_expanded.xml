@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- Top Header Row: Dynamic Bolt Badge + Giant Wattage + Status Pill -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/notif_bolt_badge"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_bolt_badge_active">
+
+            <ImageView
+                android:id="@+id/notif_bolt_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_bolt_active" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/notif_watts_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="34.2"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="30sp" />
+
+            <TextView
+                android:id="@+id/notif_watts_unit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="3dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:text="W"
+                android:textColor="@color/widget_accent_primary"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/notif_tier_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_tier_pill_active"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="Super Fast"
+            android:textColor="@color/widget_on_accent_container"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 10-Segment Dynamic Material You Speed Gauge -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="7dp"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <ImageView android:id="@+id/nseg_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/nseg_10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <!-- Tonal Telemetry Footer Strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:background="@drawable/bg_sub_metric"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="7dp">
+
+        <TextView
+            android:id="@+id/notif_electrical"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="7,630 mA · 4.48 V · AC Adapter"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/notif_peak"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Peak 36.4 W"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

@@ -13,6 +13,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.widget.RemoteViews
+import androidx.annotation.ColorRes
+import androidx.annotation.IdRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.wattpulse.widget.MainActivity
@@ -20,6 +23,8 @@ import com.wattpulse.widget.R
 import com.wattpulse.widget.data.ChargingSnapshot
 import com.wattpulse.widget.data.ChargingSpeedReader
 import com.wattpulse.widget.data.ExtremeChargingController
+import com.wattpulse.widget.data.PlugType
+import com.wattpulse.widget.data.SpeedTier
 import com.wattpulse.widget.data.WidgetPreferences
 import com.wattpulse.widget.widget.ChargingWidgetProvider
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 class ChargingMonitorService : Service() {
 
@@ -59,11 +65,11 @@ class ChargingMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        ensureNotificationChannel(this)
         val initialSnapshot = ChargingSpeedReader.read(this)
-        startForegroundCompat(buildNotification(initialSnapshot))
+        startForegroundCompat(buildChargingNotification(this, initialSnapshot, ongoing = true))
 
-        if (!initialSnapshot.isPlugged || !ChargingWidgetProvider.hasActiveWidgets(this)) {
+        if (!initialSnapshot.isPlugged || !WidgetPreferences(this).liveMonitorEnabled) {
             ChargingWidgetProvider.updateAllWidgets(this, initialSnapshot)
             stopSelf()
             return
@@ -76,17 +82,18 @@ class ChargingMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val prefs = WidgetPreferences(this)
         val snapshot = ChargingSpeedReader.read(this)
         ChargingWidgetProvider.updateAllWidgets(this, snapshot)
 
-        val prefs = WidgetPreferences(this)
-        if (!snapshot.isPlugged ||
-            !ChargingWidgetProvider.hasActiveWidgets(this) ||
-            (!prefs.liveMonitorEnabled && !prefs.extremeChargeEnabled)
-        ) {
+        if (!snapshot.isPlugged || !prefs.liveMonitorEnabled) {
             stopSelf()
             return START_NOT_STICKY
         }
+
+        // Cancel any standalone preview banner if real live charging is active
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(PREVIEW_NOTIFICATION_ID)
 
         updateNotification(snapshot)
         if (isScreenInteractive()) {
@@ -111,8 +118,12 @@ class ChargingMonitorService : Service() {
         if (pollingJob?.isActive == true) return
         pollingJob = serviceScope.launch {
             while (isActive) {
+                if (!WidgetPreferences(this@ChargingMonitorService).liveMonitorEnabled) {
+                    stopSelf()
+                    break
+                }
                 val snapshot = refreshOnceAndSyncNotification()
-                if (!snapshot.isPlugged || !ChargingWidgetProvider.hasActiveWidgets(this@ChargingMonitorService)) {
+                if (!snapshot.isPlugged) {
                     stopSelf()
                     break
                 }
@@ -134,7 +145,7 @@ class ChargingMonitorService : Service() {
     private fun refreshOnceAndSyncNotification(): ChargingSnapshot {
         val snapshot = ChargingSpeedReader.read(this)
         ChargingWidgetProvider.updateAllWidgets(this, snapshot)
-        if (snapshot.isPlugged) {
+        if (snapshot.isPlugged && WidgetPreferences(this).liveMonitorEnabled) {
             updateNotification(snapshot)
         }
         return snapshot
@@ -173,64 +184,33 @@ class ChargingMonitorService : Service() {
         }
     }
 
-    private fun createNotificationChannel() {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.monitor_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = "Updates the charging speed home screen widget while plugged in."
-            setShowBadge(false)
-            enableVibration(false)
-            setSound(null, null)
-        }
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun buildNotification(snapshot: ChargingSnapshot): Notification {
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val title = if (snapshot.isPlugged) {
-            val suffix = if (snapshot.extremeChargeEnabled) " · ⚡ Extreme" else ""
-            "${snapshot.formattedWattsWithUnit} · ${snapshot.speedTier.label}$suffix"
-        } else {
-            getString(R.string.monitor_notification_title)
-        }
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_bolt_active)
-            .setContentTitle(title)
-            .setContentText(snapshot.formattedElectricalLine)
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .setSilent(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .build()
-    }
-
     private fun updateNotification(snapshot: ChargingSnapshot) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(NOTIFICATION_ID, buildNotification(snapshot))
+        manager.notify(NOTIFICATION_ID, buildChargingNotification(this, snapshot, ongoing = true))
     }
 
     companion object {
         private const val CHANNEL_ID = "wattpulse_live_monitor"
         private const val NOTIFICATION_ID = 1042
+        private const val PREVIEW_NOTIFICATION_ID = 1043
         private const val SAMPLE_INTERVAL_MS = 2000L
         private const val TURBO_SAMPLE_INTERVAL_MS = 1000L
 
+        private val NOTIF_SEGMENT_IDS = intArrayOf(
+            R.id.nseg_1,
+            R.id.nseg_2,
+            R.id.nseg_3,
+            R.id.nseg_4,
+            R.id.nseg_5,
+            R.id.nseg_6,
+            R.id.nseg_7,
+            R.id.nseg_8,
+            R.id.nseg_9,
+            R.id.nseg_10
+        )
+
         fun startIfAllowed(context: Context) {
+            if (!WidgetPreferences(context).liveMonitorEnabled) return
             runCatching {
                 val intent = Intent(context, ChargingMonitorService::class.java)
                 ContextCompat.startForegroundService(context, intent)
@@ -241,6 +221,303 @@ class ChargingMonitorService : Service() {
             runCatching {
                 context.stopService(Intent(context, ChargingMonitorService::class.java))
             }
+            cancelAllNotifications(context)
+        }
+
+        fun cancelAllNotifications(context: Context) {
+            runCatching {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.cancel(NOTIFICATION_ID)
+                manager.cancel(PREVIEW_NOTIFICATION_ID)
+            }
+        }
+
+        fun refreshNotificationIfRunning(context: Context) {
+            val prefs = WidgetPreferences(context)
+            if (!prefs.liveMonitorEnabled) {
+                stop(context)
+                return
+            }
+            val snapshot = ChargingSpeedReader.read(context)
+            if (snapshot.isPlugged) {
+                startIfAllowed(context)
+            }
+        }
+
+        /**
+         * Posts a live preview of the custom Material You charging notification in the shade
+         * (using real battery data if plugged in, or a realistic demo snapshot if unplugged)
+         * so the user can inspect and test the notification design anytime.
+         */
+        fun postPreviewNotification(context: Context) {
+            ensureNotificationChannel(context)
+            val real = ChargingSpeedReader.read(context)
+            val displaySnapshot = if (real.isPlugged) {
+                real
+            } else {
+                val prefs = WidgetPreferences(context)
+                val demoWatts = (prefs.maxWattScale * 0.72).coerceIn(12.0, 120.0)
+                ChargingSnapshot(
+                    isPlugged = true,
+                    isCharging = true,
+                    isFull = false,
+                    watts = demoWatts,
+                    peakWatts = demoWatts * 1.06,
+                    currentMa = ((demoWatts / 4.42) * 1000.0).roundToInt(),
+                    voltageV = 4.42,
+                    speedTier = if (demoWatts >= 30.0) SpeedTier.SUPER_FAST else SpeedTier.FAST,
+                    plugType = PlugType.AC,
+                    filledSegments = 7,
+                    filledDialSegments = 9,
+                    filledMiniSegments = 3,
+                    maxScaleWatts = prefs.maxWattScale,
+                    extremeChargeEnabled = prefs.extremeChargeEnabled
+                )
+            }
+
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val targetId = if (real.isPlugged && WidgetPreferences(context).liveMonitorEnabled) {
+                NOTIFICATION_ID
+            } else {
+                PREVIEW_NOTIFICATION_ID
+            }
+            val isOngoing = real.isPlugged && WidgetPreferences(context).liveMonitorEnabled
+            manager.notify(
+                targetId,
+                buildChargingNotification(
+                    context = context,
+                    snapshot = displaySnapshot,
+                    ongoing = isOngoing,
+                    isDemoPreview = !real.isPlugged
+                )
+            )
+        }
+
+        private fun ensureNotificationChannel(context: Context) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.monitor_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Live Material You charging speed gauge and status while plugged in."
+                setShowBadge(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        private fun setDynamicNotifColor(
+            views: RemoteViews,
+            @IdRes viewId: Int,
+            context: Context,
+            @ColorRes colorRes: Int
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColor(viewId, "setTextColor", colorRes)
+            } else {
+                views.setTextColor(viewId, ContextCompat.getColor(context, colorRes))
+            }
+        }
+
+        fun buildChargingNotification(
+            context: Context,
+            snapshot: ChargingSnapshot,
+            ongoing: Boolean,
+            isDemoPreview: Boolean = false
+        ): Notification {
+            val prefs = WidgetPreferences(context)
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                context,
+                0,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            // Quick Action 1: Toggle Extreme Charge Mode right from notification / lock screen
+            val extremeIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
+                action = ChargingWidgetProvider.ACTION_TOGGLE_EXTREME
+            }
+            val extremePendingIntent = PendingIntent.getBroadcast(
+                context,
+                10,
+                extremeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val extremeActionLabel = if (snapshot.extremeChargeEnabled) {
+                "⚡ Extreme: ON"
+            } else {
+                "⚡ Boost Charge"
+            }
+
+            // Quick Action 2: One-tap Disable Live Status directly from notification shade
+            val disableIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
+                action = ChargingWidgetProvider.ACTION_DISABLE_LIVE_STATUS
+            }
+            val disablePendingIntent = PendingIntent.getBroadcast(
+                context,
+                11,
+                disableIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val tierLabel = if (snapshot.extremeChargeEnabled) {
+                "⚡ Extreme"
+            } else {
+                snapshot.speedTier.label
+            }
+            val demoPrefix = if (isDemoPreview) "[Preview] " else ""
+            val fallbackTitle = "$demoPrefix${snapshot.formattedWattsWithUnit} · $tierLabel"
+            val fallbackSubtitle = if (snapshot.peakWatts > 0.05) {
+                "${snapshot.formattedElectricalLine} · Peak ${snapshot.formattedPeak}"
+            } else {
+                snapshot.formattedElectricalLine
+            }
+
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(
+                    if (snapshot.extremeChargeEnabled) R.drawable.ic_bolt_extreme else R.drawable.ic_bolt_active
+                )
+                .setContentTitle(fallbackTitle)
+                .setContentText(fallbackSubtitle)
+                .setSubText(snapshot.formattedWattsWithUnit)
+                .setContentIntent(openPendingIntent)
+                .setOngoing(ongoing)
+                .setAutoCancel(!ongoing)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .addAction(R.drawable.ic_bolt_active, extremeActionLabel, extremePendingIntent)
+                .addAction(0, "Turn Off Live Status", disablePendingIntent)
+
+            if (prefs.richNotificationDesign) {
+                val collapsed = buildCustomNotificationViews(
+                    context = context,
+                    layoutId = R.layout.notification_live_charging_collapsed,
+                    snapshot = snapshot,
+                    tierLabel = tierLabel,
+                    isExpanded = false,
+                    isDemoPreview = isDemoPreview
+                )
+                val expanded = buildCustomNotificationViews(
+                    context = context,
+                    layoutId = R.layout.notification_live_charging_expanded,
+                    snapshot = snapshot,
+                    tierLabel = tierLabel,
+                    isExpanded = true,
+                    isDemoPreview = isDemoPreview
+                )
+                builder
+                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomContentView(collapsed)
+                    .setCustomBigContentView(expanded)
+            } else {
+                val maxProgress = (snapshot.maxScaleWatts * 10f).roundToInt().coerceAtLeast(100)
+                val currentProgress = (snapshot.watts * 10.0).roundToInt().coerceIn(0, maxProgress)
+                builder.setProgress(maxProgress, currentProgress, false)
+            }
+
+            return builder.build()
+        }
+
+        private fun buildCustomNotificationViews(
+            context: Context,
+            layoutId: Int,
+            snapshot: ChargingSnapshot,
+            tierLabel: String,
+            isExpanded: Boolean,
+            isDemoPreview: Boolean
+        ): RemoteViews {
+            val views = RemoteViews(context.packageName, layoutId)
+
+            views.setTextViewText(R.id.notif_watts_value, snapshot.formattedWattsNumber)
+            setDynamicNotifColor(views, R.id.notif_watts_value, context, R.color.widget_text_primary)
+            setDynamicNotifColor(
+                views,
+                R.id.notif_watts_unit,
+                context,
+                if (snapshot.isPlugged) R.color.widget_accent_primary else R.color.widget_text_secondary
+            )
+
+            views.setTextViewText(R.id.notif_tier_badge, tierLabel)
+            views.setInt(
+                R.id.notif_tier_badge,
+                "setBackgroundResource",
+                when {
+                    snapshot.extremeChargeEnabled -> R.drawable.bg_extreme_pill_on
+                    snapshot.isPlugged -> R.drawable.bg_tier_pill_active
+                    else -> R.drawable.bg_tier_pill_idle
+                }
+            )
+            setDynamicNotifColor(
+                views,
+                R.id.notif_tier_badge,
+                context,
+                if (snapshot.isPlugged || snapshot.extremeChargeEnabled) {
+                    R.color.widget_on_accent_container
+                } else {
+                    R.color.widget_text_secondary
+                }
+            )
+
+            for (index in NOTIF_SEGMENT_IDS.indices) {
+                val segNum = index + 1
+                val drawableRes = when {
+                    !snapshot.isPlugged || segNum > snapshot.filledSegments ->
+                        R.drawable.bg_segment_inactive
+                    segNum >= 8 || snapshot.extremeChargeEnabled ->
+                        R.drawable.bg_segment_high
+                    else ->
+                        R.drawable.bg_segment_active
+                }
+                views.setImageViewResource(NOTIF_SEGMENT_IDS[index], drawableRes)
+            }
+
+            val elecLine = if (isExpanded && snapshot.isPlugged) {
+                val plugTag = if (isDemoPreview) "Preview Banner" else snapshot.plugType.label
+                "${snapshot.formattedElectricalLine} · $plugTag"
+            } else if (isDemoPreview) {
+                "${snapshot.formattedElectricalLine} · Preview"
+            } else {
+                snapshot.formattedElectricalLine
+            }
+            views.setTextViewText(R.id.notif_electrical, elecLine)
+            setDynamicNotifColor(views, R.id.notif_electrical, context, R.color.widget_text_secondary)
+
+            if (isExpanded) {
+                views.setInt(
+                    R.id.notif_bolt_badge,
+                    "setBackgroundResource",
+                    if (snapshot.isPlugged || snapshot.extremeChargeEnabled) {
+                        R.drawable.bg_bolt_badge_active
+                    } else {
+                        R.drawable.bg_bolt_badge_idle
+                    }
+                )
+                views.setImageViewResource(
+                    R.id.notif_bolt_icon,
+                    when {
+                        snapshot.extremeChargeEnabled -> R.drawable.ic_bolt_extreme
+                        snapshot.isPlugged -> R.drawable.ic_bolt_active
+                        else -> R.drawable.ic_bolt_idle
+                    }
+                )
+                val peakText = if (snapshot.isPlugged && snapshot.peakWatts > 0.05) {
+                    "Peak ${snapshot.formattedPeak}"
+                } else {
+                    ""
+                }
+                views.setTextViewText(R.id.notif_peak, peakText)
+                setDynamicNotifColor(views, R.id.notif_peak, context, R.color.widget_text_primary)
+            }
+
+            return views
         }
     }
 }

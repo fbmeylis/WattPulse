@@ -30,6 +30,10 @@ class WidgetPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_LIVE_MONITOR, true)
         set(value) = prefs.edit().putBoolean(KEY_LIVE_MONITOR, value).apply()
 
+    var richNotificationDesign: Boolean
+        get() = prefs.getBoolean(KEY_RICH_NOTIFICATION, true)
+        set(value) = prefs.edit().putBoolean(KEY_RICH_NOTIFICATION, value).apply()
+
     var extremeChargeEnabled: Boolean
         get() = prefs.getBoolean(KEY_EXTREME_CHARGE, false)
         set(value) = prefs.edit().putBoolean(KEY_EXTREME_CHARGE, value).apply()
@@ -68,6 +72,7 @@ class WidgetPreferences(context: Context) {
         private const val KEY_UNIT_MODE = "current_unit_mode"
         private const val KEY_DUAL_CELL = "dual_cell_battery"
         private const val KEY_LIVE_MONITOR = "live_monitor_enabled"
+        private const val KEY_RICH_NOTIFICATION = "rich_notification_design"
         private const val KEY_EXTREME_CHARGE = "extreme_charge_enabled"
         private const val KEY_EXTREME_SCREEN_SAVER = "extreme_screen_saver"
         private const val KEY_SAVED_BRIGHTNESS_MODE = "saved_brightness_mode"

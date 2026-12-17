@@ -14,6 +14,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,11 +44,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -60,7 +70,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -129,42 +141,58 @@ private fun WattPulseScreen() {
     var snapshot by remember { mutableStateOf(ChargingSpeedReader.read(context)) }
     var maxScale by remember { mutableFloatStateOf(prefs.maxWattScale) }
     var liveMonitor by remember { mutableStateOf(prefs.liveMonitorEnabled) }
+    var richNotifDesign by remember { mutableStateOf(prefs.richNotificationDesign) }
     var extremeMode by remember { mutableStateOf(prefs.extremeChargeEnabled) }
     var extremeScreenSaver by remember { mutableStateOf(prefs.extremeReduceScreenDrain) }
     var dualCell by remember { mutableStateOf(prefs.dualCellBattery) }
     var unitMode by remember { mutableStateOf(prefs.currentUnitMode) }
+    var pendingPreviewAfterGrant by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        if (snapshot.isPlugged && (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled)) {
-            ChargingMonitorService.startIfAllowed(context)
+    ) { granted ->
+        if (granted) {
+            if (pendingPreviewAfterGrant) {
+                pendingPreviewAfterGrant = false
+                ChargingMonitorService.postPreviewNotification(context)
+            } else if (snapshot.isPlugged && prefs.liveMonitorEnabled) {
+                ChargingMonitorService.startIfAllowed(context)
+            }
+        } else {
+            pendingPreviewAfterGrant = false
         }
+    }
+
+    fun ensureNotificationPermissionIfNeeded(forPreview: Boolean = false): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            pendingPreviewAfterGrant = forPreview
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        return granted
     }
 
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liveMonitor) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+        if (liveMonitor) {
+            ensureNotificationPermissionIfNeeded(forPreview = false)
         }
     }
 
-    // Live 1-second refresh & sync with home screen widget taps
-    LaunchedEffect(maxScale, dualCell, unitMode, liveMonitor) {
+    // Live 1-second refresh & sync with home screen widget or notification quick-action taps
+    LaunchedEffect(maxScale, dualCell, unitMode) {
         while (true) {
             val latest = ChargingSpeedReader.read(context)
             snapshot = latest
             extremeMode = latest.extremeChargeEnabled
+            liveMonitor = prefs.liveMonitorEnabled
+            richNotifDesign = prefs.richNotificationDesign
+
             ChargingWidgetProvider.updateAllWidgets(context, latest)
-            if (latest.isPlugged &&
-                (liveMonitor || latest.extremeChargeEnabled) &&
-                ChargingWidgetProvider.hasActiveWidgets(context)
-            ) {
+            if (latest.isPlugged && prefs.liveMonitorEnabled) {
                 ChargingMonitorService.startIfAllowed(context)
             }
             delay(1000L)
@@ -211,7 +239,7 @@ private fun WattPulseScreen() {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Dynamic Charging Speed & Circular 1×1 Dial",
+                        text = "Dynamic Charging Speed & Live Status",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -227,6 +255,7 @@ private fun WattPulseScreen() {
                     val updated = ChargingSpeedReader.read(context)
                     snapshot = updated
                     ChargingWidgetProvider.updateAllWidgets(context, updated)
+                    ChargingMonitorService.refreshNotificationIfRunning(context)
                 }
             )
 
@@ -274,6 +303,35 @@ private fun WattPulseScreen() {
                 }
             }
 
+            // Dedicated Live Charging Status & Notification Studio Card
+            LiveStatusNotificationStudioCard(
+                snapshot = snapshot,
+                enabled = liveMonitor,
+                richDesign = richNotifDesign,
+                onToggleEnabled = { nextEnabled ->
+                    liveMonitor = nextEnabled
+                    prefs.liveMonitorEnabled = nextEnabled
+                    if (nextEnabled) {
+                        val hasPerm = ensureNotificationPermissionIfNeeded(forPreview = false)
+                        if (hasPerm && snapshot.isPlugged) {
+                            ChargingMonitorService.startIfAllowed(context)
+                        }
+                    } else {
+                        ChargingMonitorService.stop(context)
+                    }
+                },
+                onSelectDesign = { useRich ->
+                    richNotifDesign = useRich
+                    prefs.richNotificationDesign = useRich
+                    ChargingMonitorService.refreshNotificationIfRunning(context)
+                },
+                onTestInShade = {
+                    if (ensureNotificationPermissionIfNeeded(forPreview = true)) {
+                        ChargingMonitorService.postPreviewNotification(context)
+                    }
+                }
+            )
+
             // Extreme Charging Card
             Card(
                 shape = RoundedCornerShape(24.dp),
@@ -292,7 +350,7 @@ private fun WattPulseScreen() {
                 ) {
                     SettingToggleRow(
                         title = "⚡ Extreme Charge Mode",
-                        subtitle = "Activates 1-second turbo telemetry, lights up the circular turbo ring on your 1×1 widget, and reduces parasitic drain while plugged in. Also toggleable directly on every widget.",
+                        subtitle = "Activates 1-second turbo telemetry (when Live Status is enabled), lights up the circular turbo ring on your 1×1 widget, and reduces parasitic drain while plugged in.",
                         checked = extremeMode,
                         onCheckedChange = { enabled ->
                             ExtremeChargingController.setEnabled(context, enabled, snapshot.isPlugged)
@@ -300,9 +358,7 @@ private fun WattPulseScreen() {
                             val updated = ChargingSpeedReader.read(context)
                             snapshot = updated
                             ChargingWidgetProvider.updateAllWidgets(context, updated)
-                            if (enabled && updated.isPlugged && ChargingWidgetProvider.hasActiveWidgets(context)) {
-                                ChargingMonitorService.startIfAllowed(context)
-                            }
+                            ChargingMonitorService.refreshNotificationIfRunning(context)
                         }
                     )
 
@@ -372,6 +428,7 @@ private fun WattPulseScreen() {
                                     prefs.maxWattScale = option
                                     snapshot = ChargingSpeedReader.read(context)
                                     ChargingWidgetProvider.updateAllWidgets(context, snapshot)
+                                    ChargingMonitorService.refreshNotificationIfRunning(context)
                                 },
                                 label = { Text("${option.toInt()} W") }
                             )
@@ -380,7 +437,7 @@ private fun WattPulseScreen() {
                 }
             }
 
-            // Calibration & Live Monitor Card
+            // Sensor Calibration Card
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
@@ -393,21 +450,6 @@ private fun WattPulseScreen() {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     SettingToggleRow(
-                        title = "Live updates while charging",
-                        subtitle = "Refreshes widgets automatically while plugged in and screen is awake. Zero battery use when unplugged.",
-                        checked = liveMonitor,
-                        onCheckedChange = { enabled ->
-                            liveMonitor = enabled
-                            prefs.liveMonitorEnabled = enabled
-                            if (enabled && snapshot.isPlugged && ChargingWidgetProvider.hasActiveWidgets(context)) {
-                                ChargingMonitorService.startIfAllowed(context)
-                            } else if (!enabled && !extremeMode) {
-                                ChargingMonitorService.stop(context)
-                            }
-                        }
-                    )
-
-                    SettingToggleRow(
                         title = "Dual-cell battery pack (2×)",
                         subtitle = "Enable on dual-series fast-charge phones (e.g. SuperVOOC / HyperCharge) if wattage reads at half speed.",
                         checked = dualCell,
@@ -417,6 +459,7 @@ private fun WattPulseScreen() {
                             prefs.resetSessionPeak()
                             snapshot = ChargingSpeedReader.read(context)
                             ChargingWidgetProvider.updateAllWidgets(context, snapshot)
+                            ChargingMonitorService.refreshNotificationIfRunning(context)
                         }
                     )
 
@@ -457,6 +500,350 @@ private fun WattPulseScreen() {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveStatusNotificationStudioCard(
+    snapshot: ChargingSnapshot,
+    enabled: Boolean,
+    richDesign: Boolean,
+    onToggleEnabled: (Boolean) -> Unit,
+    onSelectDesign: (Boolean) -> Unit,
+    onTestInShade: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "live_pulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_scale"
+    )
+    val cardContainerColor by animateColorAsState(
+        targetValue = if (enabled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "card_bg"
+    )
+    val previewAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.45f,
+        label = "preview_alpha"
+    )
+
+    val demoWatts = if (snapshot.isPlugged) snapshot.formattedWattsNumber else "34.2"
+    val demoElec = if (snapshot.isPlugged) snapshot.formattedElectricalLine else "7,630 mA · 4.48 V"
+    val demoTier = when {
+        snapshot.extremeChargeEnabled -> "⚡ Extreme"
+        snapshot.isPlugged -> snapshot.speedTier.label
+        else -> "Super Fast"
+    }
+    val demoSegments = if (snapshot.isPlugged) snapshot.filledSegments else 7
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = cardContainerColor,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                },
+                shape = RoundedCornerShape(26.dp)
+            )
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Top Studio Header: Pulsing Beacon + Title + Quick Status Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier.size(34.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (enabled) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .scale(pulseScale)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (enabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline
+                                    }
+                                )
+                        )
+                    }
+
+                    Column {
+                        Text(
+                            text = "Live Status & Notification",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = when {
+                                !enabled -> "Disabled · No status notification or background stream"
+                                snapshot.isPlugged -> "Streaming live wattage to widgets & shade"
+                                else -> "Armed · Starts automatically when plugged in"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (enabled) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            }
+                        )
+                        .clickable { onToggleEnabled(!enabled) }
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (enabled) "LIVE" else "OFF",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (enabled) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+
+            // Simulated Notification Shade Preview Banner
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(previewAlpha)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(20.dp)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_bolt_active),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "WattPulse · ${demoWatts} W",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = if (enabled) "Shade Banner Preview" else "Notification Muted",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = demoWatts,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "W",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = demoTier,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+
+                    if (richDesign) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            for (i in 1..10) {
+                                val barColor = when {
+                                    i > demoSegments -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    i >= 8 || snapshot.extremeChargeEnabled -> MaterialTheme.colorScheme.tertiary
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(barColor)
+                                )
+                            }
+                        }
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { (demoSegments / 10f).coerceIn(0.05f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(CircleShape)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = demoElec,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "⚡ Extreme  ·  Turn Off",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // Style Switcher + Test in Shade Pill
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = richDesign,
+                    onClick = { onSelectDesign(true) },
+                    label = { Text("10-Bar Gauge") }
+                )
+                FilterChip(
+                    selected = !richDesign,
+                    onClick = { onSelectDesign(false) },
+                    label = { Text("Minimal Bar") }
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = onTestInShade,
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = "Preview",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+
+            // Prominent Enable / Disable Tactile Master Button
+            Button(
+                onClick = { onToggleEnabled(!enabled) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = CircleShape,
+                colors = if (enabled) {
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                } else {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_bolt_active),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (enabled) {
+                        "Disable Live Status & Notification"
+                    } else {
+                        "Enable Live Status & Notification"
+                    },
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }

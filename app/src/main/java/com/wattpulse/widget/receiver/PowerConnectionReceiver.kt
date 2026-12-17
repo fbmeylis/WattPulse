@@ -15,11 +15,11 @@ class PowerConnectionReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_POWER_CONNECTED -> {
                 ExtremeChargingController.onPowerConnected(context)
-                if (!ChargingWidgetProvider.hasActiveWidgets(context)) return
                 val snapshot = ChargingSpeedReader.read(context)
-                ChargingWidgetProvider.updateAllWidgets(context, snapshot)
-                val prefs = WidgetPreferences(context)
-                if (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled) {
+                if (ChargingWidgetProvider.hasActiveWidgets(context)) {
+                    ChargingWidgetProvider.updateAllWidgets(context, snapshot)
+                }
+                if (WidgetPreferences(context).liveMonitorEnabled) {
                     ChargingMonitorService.startIfAllowed(context)
                 }
             }
@@ -33,11 +33,11 @@ class PowerConnectionReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                if (!ChargingWidgetProvider.hasActiveWidgets(context)) return
                 val snapshot = ChargingSpeedReader.read(context)
-                ChargingWidgetProvider.updateAllWidgets(context, snapshot)
-                val prefs = WidgetPreferences(context)
-                if (snapshot.isPlugged && (prefs.liveMonitorEnabled || prefs.extremeChargeEnabled)) {
+                if (ChargingWidgetProvider.hasActiveWidgets(context)) {
+                    ChargingWidgetProvider.updateAllWidgets(context, snapshot)
+                }
+                if (snapshot.isPlugged && WidgetPreferences(context).liveMonitorEnabled) {
                     ChargingMonitorService.startIfAllowed(context)
                 }
             }

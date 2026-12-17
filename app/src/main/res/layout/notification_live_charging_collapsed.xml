@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <!-- Compact Hero Wattage -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="bottom"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/notif_watts_value"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="34.2"
+            android:textColor="@color/widget_text_primary"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/notif_watts_unit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:layout_marginBottom="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:text="W"
+            android:textColor="@color/widget_accent_primary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Middle 10-Segment Dynamic Gauge + Electrical Sub-line (fits cleanly within 48dp collapsed budget) -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:orientation="horizontal">
+
+            <ImageView android:id="@+id/nseg_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/nseg_10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/notif_electrical"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="7,630 mA · 4.48 V"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Dynamic Tier Badge -->
+    <TextView
+        android:id="@+id/notif_tier_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_tier_pill_active"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingHorizontal="9dp"
+        android:paddingVertical="4dp"
+        android:text="Super Fast"
+        android:textColor="@color/widget_on_accent_container"
+        android:textSize="11sp" />
+</LinearLayout>
