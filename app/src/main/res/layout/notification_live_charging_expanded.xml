@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- Top Header Row: Dynamic Bolt Badge + Giant Wattage + Status Pill -->
+    <!-- Top Header Row: Wireless/Cable Icon Badge + Giant Wattage + ETA Pill + Source/Tier Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -23,7 +23,7 @@
                 android:layout_height="18dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
-                android:src="@drawable/ic_bolt_active" />
+                android:src="@drawable/ic_source_cable" />
         </FrameLayout>
 
         <LinearLayout
@@ -44,7 +44,7 @@
                 android:maxLines="1"
                 android:text="34.2"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="30sp" />
+                android:textSize="28sp" />
 
             <TextView
                 android:id="@+id/notif_watts_unit"
@@ -56,8 +56,24 @@
                 android:includeFontPadding="false"
                 android:text="W"
                 android:textColor="@color/widget_accent_primary"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/notif_eta_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_eta_pill"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="5dp"
+            android:text="Full in 24m"
+            android:textColor="@color/widget_on_accent_container"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/notif_tier_badge"
@@ -69,7 +85,7 @@
             android:maxLines="1"
             android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
-            android:text="Super Fast"
+            android:text="Cable · Fast"
             android:textColor="@color/widget_on_accent_container"
             android:textSize="11sp" />
     </LinearLayout>
@@ -113,7 +129,7 @@
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="7,630 mA · 4.48 V · AC Adapter"
+            android:text="Cable (AC) · 7,630 mA · 4.48 V"
             android:textColor="@color/widget_text_secondary"
             android:textSize="11sp" />
 
@@ -125,7 +141,7 @@
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="Peak 36.4 W"
+            android:text="76% · Peak 36.4 W"
             android:textColor="@color/widget_text_primary"
             android:textSize="11sp" />
     </LinearLayout>

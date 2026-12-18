@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Left & Right Qi Wireless Induction Waves -->
+    <path
+        android:strokeColor="@color/widget_on_accent_container"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9"
+        android:pathData="M5.2,6.8 C2.7,9.7 2.7,14.3 5.2,17.2" />
+    <path
+        android:strokeColor="@color/widget_on_accent_container"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9"
+        android:pathData="M7.9,9.1 C6.4,10.8 6.4,13.2 7.9,14.9" />
+    <path
+        android:strokeColor="@color/widget_on_accent_container"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9"
+        android:pathData="M18.8,6.8 C21.3,9.7 21.3,14.3 18.8,17.2" />
+    <path
+        android:strokeColor="@color/widget_on_accent_container"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9"
+        android:pathData="M16.1,9.1 C17.6,10.8 17.6,13.2 16.1,14.9" />
+    <!-- Center Bolt -->
+    <path
+        android:fillColor="@color/widget_on_accent_container"
+        android:pathData="M12.6,4.5L9.1,12.2H12.0L11.2,19.5L14.9,11.8H12.0L12.6,4.5Z" />
+</vector>

@@ -21,7 +21,7 @@
             android:layout_height="19dp"
             android:layout_gravity="center"
             android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_bolt_active" />
+            android:src="@drawable/ic_source_cable" />
     </FrameLayout>
 
     <LinearLayout
@@ -69,11 +69,10 @@
             android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
-            android:letterSpacing="0.04"
             android:maxLines="1"
-            android:text="FAST"
-            android:textAllCaps="true"
+            android:text="Cable · 24m"
             android:textColor="@color/widget_text_secondary"
             android:textSize="10sp" />
     </LinearLayout>

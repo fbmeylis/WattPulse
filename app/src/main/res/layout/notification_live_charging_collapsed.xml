@@ -37,7 +37,7 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Middle 10-Segment Dynamic Gauge + Electrical Sub-line (fits cleanly within 48dp collapsed budget) -->
+    <!-- Middle 10-Segment Dynamic Gauge + Source & Time-to-Full Sub-line -->
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -71,12 +71,12 @@
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="7,630 mA · 4.48 V"
+            android:text="Cable · Full in 24m"
             android:textColor="@color/widget_text_secondary"
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Dynamic Tier Badge -->
+    <!-- Dynamic Wireless / Cable Source Badge -->
     <TextView
         android:id="@+id/notif_tier_badge"
         android:layout_width="wrap_content"
@@ -87,7 +87,7 @@
         android:maxLines="1"
         android:paddingHorizontal="9dp"
         android:paddingVertical="4dp"
-        android:text="Super Fast"
+        android:text="Cable"
         android:textColor="@color/widget_on_accent_container"
         android:textSize="11sp" />
 </LinearLayout>

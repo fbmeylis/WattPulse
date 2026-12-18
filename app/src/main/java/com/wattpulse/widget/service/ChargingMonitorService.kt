@@ -261,6 +261,8 @@ class ChargingMonitorService : Service() {
                     isPlugged = true,
                     isCharging = true,
                     isFull = false,
+                    batteryPercent = real.batteryPercent.coerceIn(15, 92),
+                    minutesToFull = 26,
                     watts = demoWatts,
                     peakWatts = demoWatts * 1.06,
                     currentMa = ((demoWatts / 4.42) * 1000.0).roundToInt(),
@@ -366,25 +368,28 @@ class ChargingMonitorService : Service() {
             )
 
             val tierLabel = if (snapshot.extremeChargeEnabled) {
-                "⚡ Extreme"
+                "${snapshot.sourceBadgeLabel} · ⚡"
             } else {
-                snapshot.speedTier.label
+                snapshot.formattedSourceAndTier
             }
             val demoPrefix = if (isDemoPreview) "[Preview] " else ""
-            val fallbackTitle = "$demoPrefix${snapshot.formattedWattsWithUnit} · $tierLabel"
+            val fallbackTitle = "$demoPrefix${snapshot.formattedWattsWithUnit} · $tierLabel · ${snapshot.formattedEtaBadge}"
             val fallbackSubtitle = if (snapshot.peakWatts > 0.05) {
-                "${snapshot.formattedElectricalLine} · Peak ${snapshot.formattedPeak}"
+                "${snapshot.formattedElectricalLine} · ${snapshot.batteryPercent}% · Peak ${snapshot.formattedPeak}"
             } else {
-                snapshot.formattedElectricalLine
+                "${snapshot.formattedElectricalLine} · ${snapshot.batteryPercent}%"
+            }
+            val headerSubText = if (snapshot.isPlugged) {
+                "${snapshot.sourceBadgeLabel} · ${snapshot.formattedEtaShort}"
+            } else {
+                "${snapshot.batteryPercent}%"
             }
 
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(
-                    if (snapshot.extremeChargeEnabled) R.drawable.ic_bolt_extreme else R.drawable.ic_bolt_active
-                )
+                .setSmallIcon(ChargingWidgetProvider.resolveSourceIcon(snapshot))
                 .setContentTitle(fallbackTitle)
                 .setContentText(fallbackSubtitle)
-                .setSubText(snapshot.formattedWattsWithUnit)
+                .setSubText(headerSubText)
                 .setContentIntent(openPendingIntent)
                 .setOngoing(ongoing)
                 .setAutoCancel(!ongoing)
@@ -445,7 +450,14 @@ class ChargingMonitorService : Service() {
                 if (snapshot.isPlugged) R.color.widget_accent_primary else R.color.widget_text_secondary
             )
 
-            views.setTextViewText(R.id.notif_tier_badge, tierLabel)
+            val badgeText = if (isExpanded) {
+                tierLabel
+            } else if (snapshot.extremeChargeEnabled) {
+                "${snapshot.sourceBadgeLabel} ⚡"
+            } else {
+                snapshot.sourceBadgeLabel
+            }
+            views.setTextViewText(R.id.notif_tier_badge, badgeText)
             views.setInt(
                 R.id.notif_tier_badge,
                 "setBackgroundResource",
@@ -480,10 +492,11 @@ class ChargingMonitorService : Service() {
             }
 
             val elecLine = if (isExpanded && snapshot.isPlugged) {
-                val plugTag = if (isDemoPreview) "Preview Banner" else snapshot.plugType.label
-                "${snapshot.formattedElectricalLine} · $plugTag"
-            } else if (isDemoPreview) {
-                "${snapshot.formattedElectricalLine} · Preview"
+                val plugTag = if (isDemoPreview) "${snapshot.plugType.label} · Preview" else snapshot.plugType.label
+                "$plugTag · ${String.format("%,d mA · %.2f V", snapshot.currentMa, snapshot.voltageV)}"
+            } else if (snapshot.isPlugged) {
+                val suffix = if (isDemoPreview) " · Preview" else ""
+                "${snapshot.sourceBadgeLabel} · ${snapshot.formattedEtaBadge} (${snapshot.batteryPercent}%)$suffix"
             } else {
                 snapshot.formattedElectricalLine
             }
@@ -491,6 +504,19 @@ class ChargingMonitorService : Service() {
             setDynamicNotifColor(views, R.id.notif_electrical, context, R.color.widget_text_secondary)
 
             if (isExpanded) {
+                views.setTextViewText(R.id.notif_eta_badge, snapshot.formattedEtaBadge)
+                views.setInt(
+                    R.id.notif_eta_badge,
+                    "setBackgroundResource",
+                    if (snapshot.isPlugged) R.drawable.bg_eta_pill else R.drawable.bg_tier_pill_idle
+                )
+                setDynamicNotifColor(
+                    views,
+                    R.id.notif_eta_badge,
+                    context,
+                    if (snapshot.isPlugged) R.color.widget_on_accent_container else R.color.widget_text_secondary
+                )
+
                 views.setInt(
                     R.id.notif_bolt_badge,
                     "setBackgroundResource",
@@ -502,16 +528,12 @@ class ChargingMonitorService : Service() {
                 )
                 views.setImageViewResource(
                     R.id.notif_bolt_icon,
-                    when {
-                        snapshot.extremeChargeEnabled -> R.drawable.ic_bolt_extreme
-                        snapshot.isPlugged -> R.drawable.ic_bolt_active
-                        else -> R.drawable.ic_bolt_idle
-                    }
+                    ChargingWidgetProvider.resolveSourceIcon(snapshot)
                 )
                 val peakText = if (snapshot.isPlugged && snapshot.peakWatts > 0.05) {
-                    "Peak ${snapshot.formattedPeak}"
+                    "${snapshot.batteryPercent}% · Peak ${snapshot.formattedPeak}"
                 } else {
-                    ""
+                    "${snapshot.batteryPercent}%"
                 }
                 views.setTextViewText(R.id.notif_peak, peakText)
                 setDynamicNotifColor(views, R.id.notif_peak, context, R.color.widget_text_primary)

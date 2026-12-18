@@ -12,6 +12,7 @@ import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
+import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
 import com.wattpulse.widget.MainActivity
@@ -176,6 +177,17 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        @DrawableRes
+        fun resolveSourceIcon(snapshot: ChargingSnapshot): Int {
+            return when {
+                snapshot.isWireless -> R.drawable.ic_source_wireless
+                snapshot.isPlugged && snapshot.extremeChargeEnabled -> R.drawable.ic_bolt_extreme
+                snapshot.isPlugged -> R.drawable.ic_source_cable
+                snapshot.extremeChargeEnabled -> R.drawable.ic_bolt_extreme
+                else -> R.drawable.ic_bolt_idle
+            }
+        }
+
         private fun syncMonitorState(context: Context, snapshot: ChargingSnapshot) {
             val prefs = WidgetPreferences(context)
             if (snapshot.isPlugged && prefs.liveMonitorEnabled) {
@@ -283,19 +295,6 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layoutId)
 
-            // Tap dial/card body -> instant speed refresh
-            val refreshIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
-                action = ACTION_REFRESH_WIDGET
-            }
-            val refreshPendingIntent = PendingIntent.getBroadcast(
-                context,
-                0,
-                refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, refreshPendingIntent)
-
-            // Tap bolt badge -> open companion settings app
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -305,9 +304,27 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+
+            val refreshIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
+                action = ACTION_REFRESH_WIDGET
+            }
+            val refreshPendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            // On 1x1 Circle Widget: clicking the widget opens the WattPulse app directly,
+            // while the bottom Extreme button remains dedicated to toggling Extreme Charging.
+            if (tier == LayoutTier.CIRCLE_1X1) {
+                views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
+            } else {
+                views.setOnClickPendingIntent(R.id.widget_root, refreshPendingIntent)
+            }
             views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
 
-            // Tap Extreme button -> toggle Extreme Charging Mode directly on the home screen
+            // Extreme Charging Toggle Button
             val extremeIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
                 action = ACTION_TOGGLE_EXTREME
             }
@@ -328,7 +345,7 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.txt_watts_value, wattsText)
             setDynamicTextColor(views, R.id.txt_watts_value, context, R.color.widget_text_primary)
 
-            // Bolt badge styling (twin high-voltage bolt when Extreme Mode is active)
+            // Source Icon Badge (Wireless Waves vs Cable Plug vs Extreme Twin-Bolt)
             val activeBadgeRes = if (tier == LayoutTier.CIRCLE_1X1) {
                 R.drawable.bg_circle_bolt_active
             } else {
@@ -345,14 +362,9 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                 "setBackgroundResource",
                 if (highlightBolt) activeBadgeRes else idleBadgeRes
             )
-            val boltDrawable = when {
-                snapshot.extremeChargeEnabled -> R.drawable.ic_bolt_extreme
-                snapshot.isPlugged -> R.drawable.ic_bolt_active
-                else -> R.drawable.ic_bolt_idle
-            }
-            views.setImageViewResource(R.id.bolt_icon, boltDrawable)
+            views.setImageViewResource(R.id.bolt_icon, resolveSourceIcon(snapshot))
 
-            // Extreme Toggle Pill styling
+            // Extreme Toggle Pill background
             views.setInt(
                 R.id.btn_extreme_toggle,
                 "setBackgroundResource",
@@ -371,6 +383,16 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                         R.id.circle_extreme_ring,
                         if (snapshot.extremeChargeEnabled) View.VISIBLE else View.GONE
                     )
+
+                    // Source + Time-to-Full sub-line inside circular dial (e.g. "Qi 38m" or "⚡ 24m")
+                    views.setTextViewText(R.id.txt_eta, snapshot.formattedCircleSubline)
+                    setDynamicTextColor(
+                        views,
+                        R.id.txt_eta,
+                        context,
+                        if (snapshot.isPlugged) R.color.widget_accent_primary else R.color.widget_text_secondary
+                    )
+
                     views.setTextViewText(
                         R.id.btn_extreme_toggle,
                         if (snapshot.extremeChargeEnabled) "MAX W" else "⚡ W"
@@ -394,7 +416,8 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                         context,
                         if (snapshot.isPlugged) R.color.widget_accent_primary else R.color.widget_text_secondary
                     )
-                    views.setTextViewText(R.id.txt_tier_badge, snapshot.speedTier.shortLabel)
+                    // Shows "Wireless · 38m" or "Cable · 24m"
+                    views.setTextViewText(R.id.txt_tier_badge, snapshot.formattedCompactSourceAndEta)
                     setDynamicTextColor(
                         views,
                         R.id.txt_tier_badge,
@@ -432,7 +455,8 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                         if (snapshot.extremeChargeEnabled) R.color.widget_on_accent_container else R.color.widget_text_secondary
                     )
 
-                    views.setTextViewText(R.id.txt_tier_badge, snapshot.speedTier.label)
+                    // Shows "Wireless · Fast" or "Cable · Super Fast"
+                    views.setTextViewText(R.id.txt_tier_badge, snapshot.formattedSourceAndTier)
                     views.setInt(
                         R.id.txt_tier_badge,
                         "setBackgroundResource",
@@ -461,18 +485,29 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.txt_electrical, snapshot.formattedElectricalLine)
                     setDynamicTextColor(views, R.id.txt_electrical, context, R.color.widget_text_secondary)
 
-                    val peakLabel = if (snapshot.isPlugged && snapshot.peakWatts > 0.05) {
-                        "Peak ${snapshot.formattedPeak}"
-                    } else {
-                        ""
-                    }
-                    views.setTextViewText(R.id.txt_peak, peakLabel)
+                    // Highlighted Time-to-Full Pill ("Full in 24m" / "Charged · 100%" / "Standby · 76%")
+                    views.setTextViewText(R.id.txt_eta, snapshot.formattedEtaBadge)
+                    views.setInt(
+                        R.id.txt_eta,
+                        "setBackgroundResource",
+                        if (snapshot.isPlugged) R.drawable.bg_eta_pill else R.drawable.bg_tier_pill_idle
+                    )
                     setDynamicTextColor(
                         views,
-                        R.id.txt_peak,
+                        R.id.txt_eta,
                         context,
-                        if (tier == LayoutTier.CARD_2X2) R.color.widget_text_primary else R.color.widget_text_secondary
+                        if (snapshot.isPlugged) R.color.widget_on_accent_container else R.color.widget_text_secondary
                     )
+
+                    if (tier == LayoutTier.CARD_2X2) {
+                        val cardSideText = if (snapshot.isPlugged && snapshot.peakWatts > 0.05) {
+                            "${snapshot.batteryPercent}%\nPeak ${snapshot.formattedPeak}"
+                        } else {
+                            "${snapshot.batteryPercent}%"
+                        }
+                        views.setTextViewText(R.id.txt_peak, cardSideText)
+                        setDynamicTextColor(views, R.id.txt_peak, context, R.color.widget_text_secondary)
+                    }
                 }
             }
 

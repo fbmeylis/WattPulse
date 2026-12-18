@@ -538,13 +538,24 @@ private fun LiveStatusNotificationStudioCard(
     )
 
     val demoWatts = if (snapshot.isPlugged) snapshot.formattedWattsNumber else "34.2"
-    val demoElec = if (snapshot.isPlugged) snapshot.formattedElectricalLine else "7,630 mA · 4.48 V"
+    val demoElec = if (snapshot.isPlugged) {
+        "${snapshot.plugType.label} · ${snapshot.batteryPercent}%"
+    } else {
+        "Cable (AC) · 7,630 mA · 4.48 V"
+    }
+    val demoEta = if (snapshot.isPlugged) snapshot.formattedEtaBadge else "Full in 24m"
     val demoTier = when {
-        snapshot.extremeChargeEnabled -> "⚡ Extreme"
-        snapshot.isPlugged -> snapshot.speedTier.label
-        else -> "Super Fast"
+        snapshot.isPlugged && snapshot.extremeChargeEnabled -> "${snapshot.sourceBadgeLabel} · ⚡"
+        snapshot.isPlugged -> snapshot.formattedSourceAndTier
+        snapshot.extremeChargeEnabled -> "Cable · ⚡"
+        else -> "Cable · Super Fast"
     }
     val demoSegments = if (snapshot.isPlugged) snapshot.filledSegments else 7
+    val demoIcon = if (snapshot.isPlugged) {
+        ChargingWidgetProvider.resolveSourceIcon(snapshot)
+    } else {
+        R.drawable.ic_source_cable
+    }
 
     Surface(
         shape = RoundedCornerShape(26.dp),
@@ -674,13 +685,13 @@ private fun LiveStatusNotificationStudioCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_bolt_active),
+                                painter = painterResource(id = demoIcon),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "WattPulse · ${demoWatts} W",
+                                text = "WattPulse · $demoEta",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -716,18 +727,37 @@ private fun LiveStatusNotificationStudioCard(
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = demoTier,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = demoEta,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = demoTier,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
 
@@ -897,11 +927,7 @@ private fun LiveWidgetPreviewCard(
                     ) {
                         Icon(
                             painter = painterResource(
-                                id = if (snapshot.extremeChargeEnabled) {
-                                    R.drawable.ic_bolt_extreme
-                                } else {
-                                    R.drawable.ic_bolt_active
-                                }
+                                id = ChargingWidgetProvider.resolveSourceIcon(snapshot)
                             ),
                             contentDescription = null,
                             tint = if (snapshot.isPlugged || snapshot.extremeChargeEnabled) {
@@ -912,11 +938,23 @@ private fun LiveWidgetPreviewCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    Text(
-                        text = if (snapshot.isPlugged) snapshot.plugType.label else "Standby",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column {
+                        Text(
+                            text = if (snapshot.isPlugged) snapshot.plugType.label else "Standby",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (snapshot.isPlugged) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Text(
+                            text = "${snapshot.batteryPercent}% battery",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Row(
@@ -974,29 +1012,60 @@ private fun LiveWidgetPreviewCard(
                 }
             }
 
-            // Hero Wattage Display
+            // Hero Wattage Display + Live Time-to-Full Pill
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = snapshot.formattedWattsNumber,
-                    fontSize = 52.sp,
-                    lineHeight = 54.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "W",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (snapshot.isPlugged) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = snapshot.formattedWattsNumber,
+                        fontSize = 50.sp,
+                        lineHeight = 52.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "W",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (snapshot.isPlugged) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (snapshot.isPlugged) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            }
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = snapshot.formattedEtaBadge,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (snapshot.isPlugged) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
             }
 
             // 10-segment dynamic Material You gauge bar
