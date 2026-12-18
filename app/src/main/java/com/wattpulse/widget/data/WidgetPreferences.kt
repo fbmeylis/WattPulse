@@ -28,7 +28,7 @@ class WidgetPreferences(context: Context) {
 
     var liveMonitorEnabled: Boolean
         get() = prefs.getBoolean(KEY_LIVE_MONITOR, true)
-        set(value) = prefs.edit().putBoolean(KEY_LIVE_MONITOR, value).apply()
+        set(value) { prefs.edit().putBoolean(KEY_LIVE_MONITOR, value).commit() }
 
     var richNotificationDesign: Boolean
         get() = prefs.getBoolean(KEY_RICH_NOTIFICATION, true)
@@ -36,7 +36,7 @@ class WidgetPreferences(context: Context) {
 
     var extremeChargeEnabled: Boolean
         get() = prefs.getBoolean(KEY_EXTREME_CHARGE, false)
-        set(value) = prefs.edit().putBoolean(KEY_EXTREME_CHARGE, value).apply()
+        set(value) { prefs.edit().putBoolean(KEY_EXTREME_CHARGE, value).commit() }
 
     var extremeReduceScreenDrain: Boolean
         get() = prefs.getBoolean(KEY_EXTREME_SCREEN_SAVER, false)

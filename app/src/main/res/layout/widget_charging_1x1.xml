@@ -24,76 +24,94 @@
         android:src="@drawable/ic_circle_extreme_ring"
         android:visibility="gone" />
 
-    <!-- Dial Face Stack: 12-o'clock Source Crest + Center Wattage + ETA/Source Sub-line + 6-o'clock Extreme Button -->
+    <!-- Two NON-OVERLAPPING touch zones so launchers NEVER swallow Extreme toggle taps -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="5dp">
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
 
-        <FrameLayout
-            android:id="@+id/bolt_badge"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:background="@drawable/bg_circle_bolt_active">
-
-            <ImageView
-                android:id="@+id/bolt_icon"
-                android:layout_width="11dp"
-                android:layout_height="11dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/app_name"
-                android:src="@drawable/ic_source_cable" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/txt_watts_value"
+        <!-- TOP ~68% ZONE: Tapping anywhere on crest / wattage / ETA opens WattPulse app -->
+        <LinearLayout
+            android:id="@+id/dial_open_app_zone"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:autoSizeMaxTextSize="18sp"
-            android:autoSizeMinTextSize="10sp"
-            android:autoSizeStepGranularity="1sp"
-            android:autoSizeTextType="uniform"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="27.4"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="16sp" />
+            android:gravity="center_horizontal|bottom"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="7dp">
 
-        <TextView
-            android:id="@+id/txt_eta"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="⚡ 24m"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="8sp" />
+            <FrameLayout
+                android:id="@+id/bolt_badge"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:background="@drawable/bg_circle_bolt_active">
 
-        <TextView
-            android:id="@+id/btn_extreme_toggle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_extreme_pill_off"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:letterSpacing="0.02"
-            android:maxLines="1"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="1.5dp"
-            android:text="⚡ W"
-            android:textColor="@color/widget_accent_primary"
-            android:textSize="8sp" />
+                <ImageView
+                    android:id="@+id/bolt_icon"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_source_cable" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/txt_watts_value"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="19sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="27.4"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/txt_eta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="⚡ 24m"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="8.5sp" />
+        </LinearLayout>
+
+        <!-- BOTTOM ~32% ZONE: Dedicated generous hitbox for Extreme Charging toggle -->
+        <FrameLayout
+            android:id="@+id/btn_extreme_hitbox"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:paddingBottom="4dp"
+            android:paddingTop="3dp">
+
+            <TextView
+                android:id="@+id/btn_extreme_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_extreme_pill_off"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.02"
+                android:maxLines="1"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="2dp"
+                android:text="⚡ W"
+                android:textColor="@color/widget_accent_primary"
+                android:textSize="8.5sp" />
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>

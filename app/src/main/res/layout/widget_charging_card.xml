@@ -5,9 +5,9 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_widget_card"
     android:orientation="vertical"
-    android:padding="15dp">
+    android:padding="14dp">
 
-    <!-- Top Row: Source Badge (Cable/Wireless) + Extreme Toggle + Source/Tier Pill -->
+    <!-- Top Row: Source Badge (opens app) + Non-overlapping Extreme Toggle Hitbox + Source/Tier Pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -35,147 +35,163 @@
             android:layout_weight="1"
             android:text="" />
 
-        <TextView
-            android:id="@+id/btn_extreme_toggle"
+        <FrameLayout
+            android:id="@+id/btn_extreme_hitbox"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_extreme_pill_off"
-            android:fontFamily="sans-serif-medium"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:paddingHorizontal="9dp"
-            android:paddingVertical="5dp"
-            android:text="⚡ Boost"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="11sp" />
+            android:minHeight="34dp"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="3dp">
+
+            <TextView
+                android:id="@+id/btn_extreme_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_extreme_pill_off"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="6dp"
+                android:text="⚡ Boost"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+        </FrameLayout>
 
         <TextView
             android:id="@+id/txt_tier_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
             android:background="@drawable/bg_tier_pill_active"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:paddingHorizontal="10dp"
-            android:paddingVertical="5dp"
+            android:paddingVertical="6dp"
             android:text="Cable · Fast"
             android:textColor="@color/widget_on_accent_container"
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Center Hero Wattage + Battery % / Peak Right Column -->
+    <!-- Main Body Refresh Zone: Hero Wattage + Gauge + Bento Footer -->
     <LinearLayout
+        android:id="@+id/widget_main_zone"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical">
 
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:gravity="bottom"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txt_watts_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="27.4"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:id="@+id/txt_watts_unit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginBottom="5dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:text="W"
+                    android:textColor="@color/widget_accent_primary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
             <TextView
-                android:id="@+id/txt_watts_value"
+                android:id="@+id/txt_peak"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
+                android:gravity="end"
                 android:includeFontPadding="false"
-                android:maxLines="1"
-                android:text="27.4"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="40sp" />
-
-            <TextView
-                android:id="@+id/txt_watts_unit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginBottom="5dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:text="W"
-                android:textColor="@color/widget_accent_primary"
-                android:textSize="18sp" />
+                android:maxLines="2"
+                android:text="76%\nPeak 29.1 W"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/txt_peak"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:layout_marginBottom="9dp"
+            android:orientation="horizontal">
+
+            <ImageView android:id="@+id/seg_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/seg_10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:gravity="end"
-            android:includeFontPadding="false"
-            android:maxLines="2"
-            android:text="76%\nPeak 29.1 W"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="11sp" />
-    </LinearLayout>
+            android:background="@drawable/bg_sub_metric"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="11dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="6dp">
 
-    <!-- 10-Segment Dynamic Material You Speed Gauge -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="7dp"
-        android:layout_marginBottom="9dp"
-        android:orientation="horizontal">
+            <TextView
+                android:id="@+id/txt_electrical"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Cable · 6,120 mA · 4.48 V"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="10.5sp" />
 
-        <ImageView android:id="@+id/seg_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_active" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="3dp" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
-        <ImageView android:id="@+id/seg_10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="fitXY" android:src="@drawable/bg_segment_inactive" android:importantForAccessibility="no" />
-    </LinearLayout>
-
-    <!-- Bottom Bento Strip: Electrical Source + Highlighted Time-to-Full Pill -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_sub_metric"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="11dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="7dp"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:id="@+id/txt_electrical"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:fontFeatureSettings="tnum"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Cable · 6,120 mA · 4.48 V"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="10.5sp" />
-
-        <TextView
-            android:id="@+id/txt_eta"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_eta_pill"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:paddingHorizontal="9dp"
-            android:paddingVertical="4dp"
-            android:text="Full in 24m"
-            android:textColor="@color/widget_on_accent_container"
-            android:textSize="10.5sp" />
+            <TextView
+                android:id="@+id/txt_eta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_eta_pill"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
+                android:text="Full in 24m"
+                android:textColor="@color/widget_on_accent_container"
+                android:textSize="10.5sp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

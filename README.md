@@ -6,8 +6,8 @@ A lightweight Android app and home screen widget focused **exclusively on phone 
 
 Tap below on your Android phone to download the ready-to-install `.apk` directly from GitHub Releases (no zip extraction needed):
 
-- **[Download WattPulse.apk (Latest Release `v1.3.0`)](https://github.com/fbmeylis/WattPulse/releases/latest/download/WattPulse.apk)**
-- [View All Releases (`v1.3.0`)](https://github.com/fbmeylis/WattPulse/releases/latest)
+- **[Download WattPulse.apk (Latest Release `v1.3.1`)](https://github.com/fbmeylis/WattPulse/releases/latest/download/WattPulse.apk)**
+- [View All Releases (`v1.3.1`)](https://github.com/fbmeylis/WattPulse/releases/latest)
 
 ## Highlights
 

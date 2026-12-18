@@ -6,88 +6,109 @@
     android:background="@drawable/bg_widget_card"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="6dp">
 
-    <FrameLayout
-        android:id="@+id/bolt_badge"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@drawable/bg_bolt_badge_active">
-
-        <ImageView
-            android:id="@+id/bolt_icon"
-            android:layout_width="19dp"
-            android:layout_height="19dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_source_cable" />
-    </FrameLayout>
-
+    <!-- Left / Main sibling zone (refresh on tap; bolt badge opens app) -->
     <LinearLayout
+        android:id="@+id/widget_main_zone"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="9dp"
+        android:layout_height="match_parent"
         android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingVertical="8dp">
+
+        <FrameLayout
+            android:id="@+id/bolt_badge"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/bg_bolt_badge_active">
+
+            <ImageView
+                android:id="@+id/bolt_icon"
+                android:layout_width="19dp"
+                android:layout_height="19dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/ic_source_cable" />
+        </FrameLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:layout_marginStart="9dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/txt_watts_value"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txt_watts_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="27.4"
+                    android:textColor="@color/widget_text_primary"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/txt_watts_unit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:layout_marginBottom="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:text="W"
+                    android:textColor="@color/widget_accent_primary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txt_tier_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="27.4"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="22sp" />
-
-            <TextView
-                android:id="@+id/txt_watts_unit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="3dp"
-                android:layout_marginBottom="2dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:text="W"
-                android:textColor="@color/widget_accent_primary"
-                android:textSize="12sp" />
+                android:text="Cable · 24m"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="10sp" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/txt_tier_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Cable · 24m"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="10sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/btn_extreme_toggle"
+    <!-- Non-overlapping right hitbox for Extreme Charging toggle -->
+    <FrameLayout
+        android:id="@+id/btn_extreme_hitbox"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_extreme_pill_off"
-        android:fontFamily="sans-serif-medium"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="5dp"
-        android:text="⚡"
-        android:textColor="@color/widget_text_secondary"
-        android:textSize="10sp" />
+        android:layout_height="match_parent"
+        android:minWidth="44dp"
+        android:paddingHorizontal="6dp">
+
+        <TextView
+            android:id="@+id/btn_extreme_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_extreme_pill_off"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="6dp"
+            android:text="⚡"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="11sp" />
+    </FrameLayout>
 </LinearLayout>

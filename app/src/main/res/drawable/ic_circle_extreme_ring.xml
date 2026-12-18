@@ -4,6 +4,14 @@
     android:height="100dp"
     android:viewportWidth="100"
     android:viewportHeight="100">
-    <path android:strokeColor="@color/widget_accent_primary" android:strokeWidth="1.6" android:pathData="M 1.80,50.00 a 48.20,48.20 0 1,0 96.40,0 a 48.20,48.20 0 1,0 -96.40,0 Z" />
-    <path android:strokeColor="@color/widget_accent_high" android:strokeWidth="2.0" android:strokeLineCap="round" android:pathData="M 24.567,71.341 A 33.200,33.200 0 1,1 75.433,71.341" />
+    <!-- Bold Glowing Turbo Rings when Extreme Charging Mode is Active -->
+    <path
+        android:pathData="M 1.80,50.00 a 48.20,48.20 0 1,0 96.40,0 a 48.20,48.20 0 1,0 -96.40,0 Z"
+        android:strokeColor="@color/widget_accent_high"
+        android:strokeWidth="3.0" />
+    <path
+        android:pathData="M 24.567,71.341 A 33.200,33.200 0 1,1 75.433,71.341"
+        android:strokeColor="@color/widget_accent_primary"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6" />
 </vector>

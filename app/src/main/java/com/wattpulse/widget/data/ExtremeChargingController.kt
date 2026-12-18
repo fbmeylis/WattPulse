@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 
 object ExtremeChargingController {
@@ -195,6 +196,97 @@ object ExtremeChargingController {
             Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
             Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
             Intent(Settings.ACTION_SETTINGS)
+        )
+
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val succeeded = runCatching {
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (succeeded) return
+        }
+    }
+
+    fun isUnrestrictedBattery(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    fun requestUnrestrictedBattery(context: Context) {
+        val directIntent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val opened = runCatching {
+            context.startActivity(directIntent)
+            true
+        }.getOrDefault(false)
+        if (!opened) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        }
+    }
+
+    fun hasOemAutostartManager(): Boolean {
+        val brand = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+        return listOf(
+            "xiaomi", "redmi", "poco",
+            "oppo", "oneplus", "realme",
+            "vivo", "iqoo",
+            "huawei", "honor",
+            "asus", "infinix", "tecno"
+        ).any { it in brand }
+    }
+
+    fun openOemAutostartSettings(context: Context) {
+        val candidates = listOf(
+            // Xiaomi / Redmi / POCO HyperOS & MIUI Autostart
+            Intent().setComponent(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                )
+            ),
+            // OnePlus / OPPO / Realme Autostart
+            Intent().setComponent(
+                ComponentName(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+                )
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.oplus.safecenter",
+                    "com.oplus.safecenter.permission.startup.StartupAppListActivity"
+                )
+            ),
+            // Vivo / iQOO
+            Intent().setComponent(
+                ComponentName(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+                )
+            ),
+            // Huawei / Honor
+            Intent().setComponent(
+                ComponentName(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                )
+            ),
+            // Fallback: App Details screen where user can set Battery -> Unrestricted
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}")
+            )
         )
 
         for (intent in candidates) {

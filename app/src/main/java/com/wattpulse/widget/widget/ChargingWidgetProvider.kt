@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
@@ -22,6 +25,7 @@ import com.wattpulse.widget.data.ChargingSpeedReader
 import com.wattpulse.widget.data.ExtremeChargingController
 import com.wattpulse.widget.data.WidgetPreferences
 import com.wattpulse.widget.service.ChargingMonitorService
+import com.wattpulse.widget.service.ChargingTriggerJobService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,6 +45,7 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        ChargingTriggerJobService.schedule(context)
         val snapshot = ChargingSpeedReader.read(context)
         val default1x1 = this is ChargingWidget1x1Provider
         for (widgetId in appWidgetIds) {
@@ -62,6 +67,7 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
+        ChargingTriggerJobService.schedule(context, forceReplace = true)
         val snapshot = ChargingSpeedReader.read(context)
         syncMonitorState(context, snapshot)
     }
@@ -104,12 +110,36 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
             ACTION_TOGGLE_EXTREME -> {
                 val before = ChargingSpeedReader.read(context)
-                ExtremeChargingController.toggle(context, before.isPlugged)
+                val nowExtreme = ExtremeChargingController.toggle(context, before.isPlugged)
                 val updated = ChargingSpeedReader.read(context)
                 updateAllWidgets(context, updated)
+                ChargingMonitorService.refreshNotificationIfRunning(context)
 
-                if (updated.isPlugged && WidgetPreferences(context).liveMonitorEnabled) {
-                    ChargingMonitorService.startIfAllowed(context)
+                val message = if (nowExtreme) {
+                    if (updated.isPlugged) "⚡ Extreme Charging ON (1s Turbo)" else "⚡ Extreme Charging Armed (ON)"
+                } else {
+                    "Extreme Charging OFF"
+                }
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+                }
+
+                if (updated.isPlugged) {
+                    if (WidgetPreferences(context).liveMonitorEnabled) {
+                        ChargingMonitorService.startIfAllowed(context, fromChargerEvent = true)
+                    } else {
+                        val pendingResult = goAsync()
+                        CoroutineScope(Dispatchers.Default).launch {
+                            try {
+                                repeat(3) {
+                                    delay(1500L)
+                                    updateAllWidgets(context)
+                                }
+                            } finally {
+                                pendingResult.finish()
+                            }
+                        }
+                    }
                 }
             }
 
@@ -307,6 +337,9 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
 
             val refreshIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
                 action = ACTION_REFRESH_WIDGET
+                component = ComponentName(context, ChargingWidgetProvider::class.java)
+                setPackage(context.packageName)
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             }
             val refreshPendingIntent = PendingIntent.getBroadcast(
                 context,
@@ -315,18 +348,12 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            // On 1x1 Circle Widget: clicking the widget opens the WattPulse app directly,
-            // while the bottom Extreme button remains dedicated to toggling Extreme Charging.
-            if (tier == LayoutTier.CIRCLE_1X1) {
-                views.setOnClickPendingIntent(R.id.widget_root, openAppPendingIntent)
-            } else {
-                views.setOnClickPendingIntent(R.id.widget_root, refreshPendingIntent)
-            }
-            views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
-
-            // Extreme Charging Toggle Button
+            // Dedicated explicit foreground broadcast for Extreme Charging toggle
             val extremeIntent = Intent(context, ChargingWidgetProvider::class.java).apply {
                 action = ACTION_TOGGLE_EXTREME
+                component = ComponentName(context, ChargingWidgetProvider::class.java)
+                setPackage(context.packageName)
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             }
             val extremePendingIntent = PendingIntent.getBroadcast(
                 context,
@@ -334,6 +361,28 @@ open class ChargingWidgetProvider : AppWidgetProvider() {
                 extremeIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+
+            // Bind NON-OVERLAPPING touch zones so launchers NEVER swallow Extreme toggle taps
+            when (tier) {
+                LayoutTier.CIRCLE_1X1 -> {
+                    views.setOnClickPendingIntent(R.id.dial_open_app_zone, openAppPendingIntent)
+                    views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
+                }
+                LayoutTier.COMPACT_2X1 -> {
+                    views.setOnClickPendingIntent(R.id.widget_main_zone, refreshPendingIntent)
+                    views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
+                }
+                LayoutTier.WIDE_3X1 -> {
+                    views.setOnClickPendingIntent(R.id.widget_main_zone, refreshPendingIntent)
+                    views.setOnClickPendingIntent(R.id.widget_footer_zone, refreshPendingIntent)
+                    views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
+                }
+                LayoutTier.CARD_2X2 -> {
+                    views.setOnClickPendingIntent(R.id.widget_main_zone, refreshPendingIntent)
+                    views.setOnClickPendingIntent(R.id.bolt_badge, openAppPendingIntent)
+                }
+            }
+            views.setOnClickPendingIntent(R.id.btn_extreme_hitbox, extremePendingIntent)
             views.setOnClickPendingIntent(R.id.btn_extreme_toggle, extremePendingIntent)
 
             // Hero Wattage

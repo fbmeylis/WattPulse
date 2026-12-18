@@ -85,6 +85,7 @@ import com.wattpulse.widget.data.CurrentUnitMode
 import com.wattpulse.widget.data.ExtremeChargingController
 import com.wattpulse.widget.data.WidgetPreferences
 import com.wattpulse.widget.service.ChargingMonitorService
+import com.wattpulse.widget.service.ChargingTriggerJobService
 import com.wattpulse.widget.widget.ChargingWidget1x1Provider
 import com.wattpulse.widget.widget.ChargingWidgetProvider
 import kotlinx.coroutines.delay
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ChargingTriggerJobService.schedule(this)
 
         val configureWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -146,6 +148,7 @@ private fun WattPulseScreen() {
     var extremeScreenSaver by remember { mutableStateOf(prefs.extremeReduceScreenDrain) }
     var dualCell by remember { mutableStateOf(prefs.dualCellBattery) }
     var unitMode by remember { mutableStateOf(prefs.currentUnitMode) }
+    var autoStartReady by remember { mutableStateOf(ExtremeChargingController.isUnrestrictedBattery(context)) }
     var pendingPreviewAfterGrant by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -190,10 +193,11 @@ private fun WattPulseScreen() {
             extremeMode = latest.extremeChargeEnabled
             liveMonitor = prefs.liveMonitorEnabled
             richNotifDesign = prefs.richNotificationDesign
+            autoStartReady = ExtremeChargingController.isUnrestrictedBattery(context)
 
             ChargingWidgetProvider.updateAllWidgets(context, latest)
             if (latest.isPlugged && prefs.liveMonitorEnabled) {
-                ChargingMonitorService.startIfAllowed(context)
+                ChargingMonitorService.startIfAllowed(context, fromChargerEvent = true)
             }
             delay(1000L)
         }
@@ -300,6 +304,86 @@ private fun WattPulseScreen() {
                         text = "Pin 3×1 Bar",
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+
+            // Auto-Start on Charger Reliability Card (fixes Android 12–15 background FGS blocks)
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (autoStartReady) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                    }
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (autoStartReady) {
+                                    "✓ Auto-Start on Charger Ready"
+                                } else {
+                                    "Enable Auto-Start on Charger"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (autoStartReady) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                }
+                            )
+                            Text(
+                                text = if (autoStartReady) {
+                                    "Widgets & live status wake automatically when you plug in a cable or wireless pad."
+                                } else {
+                                    "Android blocks apps from starting automatically on plug-in unless set to Unrestricted battery."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (autoStartReady) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
+                                }
+                            )
+                        }
+                    }
+
+                    if (!autoStartReady) {
+                        Button(
+                            onClick = { ExtremeChargingController.requestUnrestrictedBattery(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = "Allow Unrestricted Auto-Start",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    if (ExtremeChargingController.hasOemAutostartManager()) {
+                        OutlinedButton(
+                            onClick = { ExtremeChargingController.openOemAutostartSettings(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text(
+                                text = "Open Phone Autostart Settings",
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
             }
 

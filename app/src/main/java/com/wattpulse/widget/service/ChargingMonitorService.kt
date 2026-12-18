@@ -50,6 +50,7 @@ class ChargingMonitorService : Service() {
                     ExtremeChargingController.onPowerDisconnected(context)
                     WidgetPreferences(context).resetSessionPeak()
                     ChargingWidgetProvider.updateAllWidgets(context)
+                    ChargingTriggerJobService.schedule(context, forceReplace = true)
                     stopSelf()
                 }
                 Intent.ACTION_SCREEN_OFF -> {
@@ -58,6 +59,15 @@ class ChargingMonitorService : Service() {
                 Intent.ACTION_SCREEN_ON -> {
                     refreshOnceAndSyncNotification()
                     startPolling()
+                }
+                Intent.ACTION_BATTERY_CHANGED -> {
+                    if (isScreenInteractive()) {
+                        val snapshot = ChargingSpeedReader.read(context)
+                        ChargingWidgetProvider.updateAllWidgets(context, snapshot)
+                        if (snapshot.isPlugged && WidgetPreferences(context).liveMonitorEnabled) {
+                            updateNotification(snapshot)
+                        }
+                    }
                 }
             }
         }
@@ -68,25 +78,16 @@ class ChargingMonitorService : Service() {
         ensureNotificationChannel(this)
         val initialSnapshot = ChargingSpeedReader.read(this)
         startForegroundCompat(buildChargingNotification(this, initialSnapshot, ongoing = true))
-
-        if (!initialSnapshot.isPlugged || !WidgetPreferences(this).liveMonitorEnabled) {
-            ChargingWidgetProvider.updateAllWidgets(this, initialSnapshot)
-            stopSelf()
-            return
-        }
-
         registerDynamicReceivers()
-        if (isScreenInteractive()) {
-            startPolling()
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = WidgetPreferences(this)
+        val fromChargerEvent = intent?.getBooleanExtra(EXTRA_FROM_CHARGER_EVENT, false) ?: false
         val snapshot = ChargingSpeedReader.read(this)
         ChargingWidgetProvider.updateAllWidgets(this, snapshot)
 
-        if (!snapshot.isPlugged || !prefs.liveMonitorEnabled) {
+        if (!prefs.liveMonitorEnabled) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -95,11 +96,49 @@ class ChargingMonitorService : Service() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(PREVIEW_NOTIFICATION_ID)
 
+        if (!snapshot.isPlugged) {
+            if (fromChargerEvent) {
+                // Grace period while USB-PD / QC / Qi negotiates EXTRA_PLUGGED after plug-in
+                startChargerHandshakeRetry()
+                return START_STICKY
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         updateNotification(snapshot)
         if (isScreenInteractive()) {
             startPolling()
         }
         return START_STICKY
+    }
+
+    private fun startChargerHandshakeRetry() {
+        pollingJob?.cancel()
+        pollingJob = serviceScope.launch {
+            var connected = false
+            for (attempt in 1..12) {
+                delay(500L)
+                if (!WidgetPreferences(this@ChargingMonitorService).liveMonitorEnabled) {
+                    stopSelf()
+                    return@launch
+                }
+                val snap = refreshOnceAndSyncNotification()
+                if (snap.isPlugged) {
+                    connected = true
+                    break
+                }
+            }
+            if (connected) {
+                if (isScreenInteractive()) {
+                    pollingJob = null
+                    startPolling()
+                }
+            } else {
+                ChargingTriggerJobService.schedule(this@ChargingMonitorService, forceReplace = true)
+                stopSelf()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -162,6 +201,7 @@ class ChargingMonitorService : Service() {
             addAction(Intent.ACTION_POWER_DISCONNECTED)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -195,6 +235,7 @@ class ChargingMonitorService : Service() {
         private const val PREVIEW_NOTIFICATION_ID = 1043
         private const val SAMPLE_INTERVAL_MS = 2000L
         private const val TURBO_SAMPLE_INTERVAL_MS = 1000L
+        const val EXTRA_FROM_CHARGER_EVENT = "extra_from_charger_event"
 
         private val NOTIF_SEGMENT_IDS = intArrayOf(
             R.id.nseg_1,
@@ -209,10 +250,12 @@ class ChargingMonitorService : Service() {
             R.id.nseg_10
         )
 
-        fun startIfAllowed(context: Context) {
+        fun startIfAllowed(context: Context, fromChargerEvent: Boolean = false) {
             if (!WidgetPreferences(context).liveMonitorEnabled) return
             runCatching {
-                val intent = Intent(context, ChargingMonitorService::class.java)
+                val intent = Intent(context, ChargingMonitorService::class.java).apply {
+                    putExtra(EXTRA_FROM_CHARGER_EVENT, fromChargerEvent)
+                }
                 ContextCompat.startForegroundService(context, intent)
             }
         }
